@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   Router,
+  createRouter,
   currentRoute,
   matchRoute,
   mount,
@@ -64,6 +65,18 @@ describe("router", () => {
 
     unmount();
     container.remove();
+  });
+
+  it("supports isolated router instances via createRouter()", () => {
+    const r1 = createRouter({ mode: "memory", initialPath: "/a" });
+    const r2 = createRouter({ mode: "memory", initialPath: "/b" });
+
+    expect(r1.currentRoute.get()).toBe("/a");
+    expect(r2.currentRoute.get()).toBe("/b");
+
+    r1.navigate("/a/1");
+    expect(r1.currentRoute.get()).toBe("/a/1");
+    expect(r2.currentRoute.get()).toBe("/b");
   });
 });
 

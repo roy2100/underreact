@@ -18,6 +18,7 @@ export interface Resource<T> {
 export interface Context {
   readonly signal: AbortSignal;
   defer(fn: () => void): void;
+  onMount(fn: () => void): void;
   derive(): Context;
   dispose(): void;
   watch<T>(
@@ -44,6 +45,8 @@ class ContextImpl implements Context {
   private readonly parent: ContextImpl | null;
   private readonly children = new Set<ContextImpl>();
   private readonly defers: Array<() => void> = [];
+  private readonly mountCallbacks: Array<() => void> = [];
+  private mounted = false;
   private disposed = false;
 
   constructor(parent: ContextImpl | null = null) {
@@ -68,6 +71,35 @@ class ContextImpl implements Context {
       return;
     }
     this.defers.push(fn);
+  }
+
+  onMount(fn: () => void): void {
+    if (this.disposed) {
+      return;
+    }
+    if (this.mounted) {
+      runSafely(fn, "error in ctx.onMount callback");
+      return;
+    }
+    this.mountCallbacks.push(fn);
+  }
+
+  /** @internal Called by DOM runtime right after nodes are attached to the live DOM. */
+  _flushMounts(): void {
+    if (this.disposed || this.mounted) {
+      return;
+    }
+    this.mounted = true;
+    const fns = this.mountCallbacks.splice(0, this.mountCallbacks.length);
+    for (let i = 0; i < fns.length; i += 1) {
+      if (this.disposed) {
+        return;
+      }
+      runSafely(fns[i], "error in ctx.onMount callback");
+    }
+    for (const child of Array.from(this.children)) {
+      child._flushMounts();
+    }
   }
 
   derive(): Context {
@@ -272,4 +304,11 @@ class ContextImpl implements Context {
 
 export function createRootContext(): Context {
   return new ContextImpl(null);
+}
+
+/** @internal */
+export function flushContextMounts(ctx: Context): void {
+  if (ctx instanceof ContextImpl) {
+    ctx._flushMounts();
+  }
 }

@@ -22,11 +22,13 @@ export {
 
 export { For, type ForProps } from "./for";
 export {
+  createRouter,
   Router,
   navigate,
   currentRoute,
   matchRoute,
   type RouteDefinition,
   type RouterProps,
+  type RouterInstance,
 } from "./router";
 export { Fragment } from "./jsx-runtime";

@@ -53,6 +53,11 @@ function IconSearch(_props: Record<string, never>, _ctx: Context) {
 function NewNoteModal(props: { onClose: () => void; onCreated: (note: Note) => void }, ctx: Context) {
   const title = signal("");
   const body = signal("");
+  let titleInputEl: HTMLInputElement | null = null;
+
+  ctx.onMount(() => {
+    titleInputEl?.focus();
+  });
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -88,6 +93,9 @@ function NewNoteModal(props: { onClose: () => void; onCreated: (note: Note) => v
         <div class="field">
           <label htmlFor="modal-title">Title</label>
           <input
+            ref={(el) => {
+              titleInputEl = el;
+            }}
             id="modal-title"
             data-testid="modal-title-input"
             placeholder="Note title..."
@@ -130,8 +138,11 @@ function NotesPage(_props: { params: Record<string, string> }, ctx: Context) {
   );
 
   const visibleNotes = computed<Note[]>(() => {
+    const live = notesStore.get();
     const data = searchRes.data.get();
-    return data ?? notesStore.get();
+    if (!data) return live;
+    const ids = new Set(data.map((n) => n.id));
+    return live.filter((n) => ids.has(n.id));
   });
 
   const selectedNote = computed<Note | undefined>(() => {
@@ -184,42 +195,35 @@ function NotesPage(_props: { params: Record<string, string> }, ctx: Context) {
           ) : null;
         }}
         <For each={visibleNotes} key={(n) => n.id}>
-          {(note) => (
-            <div
-              class={() =>
-                selectedNoteId.get() === note.id
-                  ? "note-item selected"
-                  : "note-item"
-              }
-              data-note-id={note.id}
-              onClick={() => selectedNoteId.set(note.id)}
-            >
-              <div>
-                <div class="note-title">
-                  {() =>
-                    notesStore.get().find((x) => x.id === note.id)?.title ??
-                    note.title
-                  }
-                </div>
-                <div class="note-preview">
-                  {() =>
-                    notesStore.get().find((x) => x.id === note.id)?.body ??
-                    note.body
-                  }
-                </div>
-              </div>
-              <button
-                class="btn btn-danger"
-                data-testid={`delete-${note.id}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteNote(note.id);
-                }}
+          {(note) => {
+            const noteId = note.peek().id;
+            return (
+              <div
+                class={() =>
+                  selectedNoteId.get() === noteId
+                    ? "note-item selected"
+                    : "note-item"
+                }
+                data-note-id={noteId}
+                onClick={() => selectedNoteId.set(noteId)}
               >
-                ×
-              </button>
-            </div>
-          )}
+                <div>
+                  <div class="note-title">{() => note.get().title}</div>
+                  <div class="note-preview">{() => note.get().body}</div>
+                </div>
+                <button
+                  class="btn btn-danger"
+                  data-testid={`delete-${noteId}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteNote(noteId);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          }}
         </For>
       </div>
 

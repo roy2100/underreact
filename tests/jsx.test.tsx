@@ -195,8 +195,9 @@ describe("JSX runtime & DOM bindings", () => {
         <ul>
           <For each={items} key={(item) => item.id}>
             {(item, itemCtx) => {
-              itemCtx.defer(() => disposedIds.push(item.id));
-              return <li data-id={item.id}>{item.label}</li>;
+              const id = item.peek().id;
+              itemCtx.defer(() => disposedIds.push(id));
+              return <li data-id={id}>{() => item.get().label}</li>;
             }}
           </For>
         </ul>
@@ -208,24 +209,98 @@ describe("JSX runtime & DOM bindings", () => {
     const liB = container.querySelector('li[data-id="b"]')!;
     const liC = container.querySelector('li[data-id="c"]')!;
 
-    // Reorder + insert "d" + remove "b"
+    // Reorder + insert "d" + remove "b" + update "a" label in place
     items.set([
       { id: "c", label: "Gamma" },
       { id: "d", label: "Delta" },
-      { id: "a", label: "Alpha" },
+      { id: "a", label: "Alpha Updated" },
     ]);
 
     const currentLis = Array.from(container.querySelectorAll("li"));
     expect(currentLis.map((el) => el.getAttribute("data-id"))).toEqual(["c", "d", "a"]);
-    // Surviving DOM nodes are strictly identical references
+    // Surviving DOM nodes are strictly identical references AND updated in place via item signal
     expect(currentLis[0]).toBe(liC);
     expect(currentLis[2]).toBe(liA);
+    expect(liA.textContent).toBe("Alpha Updated");
     expect(container.contains(liB)).toBe(false);
     // Only removed item "b" was disposed
     expect(disposedIds).toEqual(["b"]);
 
     unmount();
     expect(disposedIds.sort()).toEqual(["a", "b", "c", "d"]);
+    container.remove();
+  });
+
+  it("cleans up removed CSS properties on reactive style objects", () => {
+    const container = createContainer();
+    const mode = signal<"a" | "b">("a");
+
+    const unmount = mount(
+      container,
+      <div
+        style={() =>
+          mode.get() === "a"
+            ? { color: "red", fontWeight: "bold" }
+            : { backgroundColor: "blue" }
+        }
+      />,
+    );
+
+    const div = container.firstElementChild as HTMLElement;
+    expect(div.style.color).toBe("red");
+    expect(div.style.fontWeight).toBe("bold");
+
+    mode.set("b");
+    expect(div.style.color).toBe("");
+    expect(div.style.fontWeight).toBe("");
+    expect(div.style.backgroundColor).toBe("blue");
+
+    unmount();
+    container.remove();
+  });
+
+  it("runs ctx.onMount after nodes are connected to the live DOM", () => {
+    const container = createContainer();
+    const show = signal(false);
+    const connectedLog: boolean[] = [];
+
+    function Child(_props: Record<string, never>, ctx: Context) {
+      let el: HTMLInputElement | null = null;
+      ctx.onMount(() => {
+        connectedLog.push(Boolean(el?.isConnected));
+      });
+      return (
+        <input
+          ref={(node) => {
+            el = node;
+          }}
+        />
+      );
+    }
+
+    function App(_props: Record<string, never>, ctx: Context) {
+      let rootEl: HTMLDivElement | null = null;
+      ctx.onMount(() => {
+        connectedLog.push(Boolean(rootEl?.isConnected));
+      });
+      return (
+        <div
+          ref={(node) => {
+            rootEl = node;
+          }}
+        >
+          {() => (show.get() ? <Child /> : null)}
+        </div>
+      );
+    }
+
+    const unmount = mount(container, App);
+    expect(connectedLog).toEqual([true]);
+
+    show.set(true);
+    expect(connectedLog).toEqual([true, true]);
+
+    unmount();
     container.remove();
   });
 });

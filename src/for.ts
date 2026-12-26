@@ -1,22 +1,29 @@
-import { type Context } from "./context";
+import { flushContextMounts, type Context } from "./context";
 import {
-  insertNodesBefore,
   materializeChild,
   removeNodes,
   SVG_NS,
   type ChildValue,
   type JSXElement,
 } from "./dom";
-import { effect, isSignal, untrack, type ReadonlySignal } from "./signal";
+import {
+  effect,
+  isSignal,
+  signal,
+  untrack,
+  type ReadonlySignal,
+  type Signal,
+} from "./signal";
 
 export interface ForProps<T> {
   each: ReadonlySignal<readonly T[]> | (() => readonly T[]);
   key: (item: T, index: number) => string | number;
-  children: (item: T, itemCtx: Context) => ChildValue;
+  children: (item: ReadonlySignal<T>, itemCtx: Context) => ChildValue;
 }
 
-interface KeyedEntry {
+interface KeyedEntry<T> {
   ctx: Context;
+  item: Signal<T>;
   nodes: Node[];
 }
 
@@ -25,7 +32,7 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
   const anchor = document.createComment("for");
   fragment.appendChild(anchor);
 
-  const entries = new Map<string | number, KeyedEntry>();
+  const entries = new Map<string | number, KeyedEntry<T>>();
   let orderedKeys: Array<string | number> = [];
   let initialized = false;
 
@@ -59,22 +66,25 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
     const parent = initialized ? anchor.parentNode : fragment;
     const isSvg =
       parent instanceof Element && parent.namespaceURI === SVG_NS;
+    const newlyCreated: Context[] = [];
 
-    // 2. Create missing entries and reorder nodes in reverse relative to anchor.
-    // Iterating from the end lets us use a moving cursor (`cursor`) so each
-    // existing DOM node is only moved if it is not already in the right slot.
+    // 2. Update existing item signals, create missing entries, and reorder DOM nodes.
     let cursor: Node = anchor;
     for (let i = items.length - 1; i >= 0; i -= 1) {
       const k = nextKeys[i];
+      const nextItem = items[i];
       let entry = entries.get(k);
       if (entry === undefined) {
         const itemCtx = ctx.derive();
-        const item = items[i];
+        const itemSignal = signal(nextItem);
         const nodes = untrack(() =>
-          materializeChild(props.children(item, itemCtx), itemCtx, isSvg),
+          materializeChild(props.children(itemSignal, itemCtx), itemCtx, isSvg),
         );
-        entry = { ctx: itemCtx, nodes };
+        entry = { ctx: itemCtx, item: itemSignal, nodes };
         entries.set(k, entry);
+        newlyCreated.push(itemCtx);
+      } else {
+        entry.item.set(nextItem);
       }
 
       if (parent !== null) {
@@ -86,6 +96,12 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
           }
           cursor = node;
         }
+      }
+    }
+
+    if (initialized && newlyCreated.length > 0) {
+      for (let i = newlyCreated.length - 1; i >= 0; i -= 1) {
+        flushContextMounts(newlyCreated[i]);
       }
     }
 

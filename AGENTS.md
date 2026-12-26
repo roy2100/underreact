@@ -11,14 +11,15 @@
 - **Lifecycle & Async (`src/context.ts`)**:
   - Every component has signature `(props: P, ctx: Context) => JSX.Element`.
   - `ctx.defer(fn)` -> runs cleanup in LIFO order when component/branch unmounts.
+  - `ctx.onMount(fn)` -> runs once after the component's DOM nodes are attached to the document (use for `focus()` / layout measurement).
   - `ctx.signal` -> `AbortSignal`, automatically aborted on dispose.
   - `ctx.derive()` / `ctx.dispose()` -> child context cascaded with parent.
   - `ctx.watch(source, (val, onCleanup) => { ... }, { immediate?: boolean })` -> explicit watcher; `onCleanup` runs before re-execution and on dispose.
   - `const res = ctx.resource(sourceOrNull, (val, abortSignal) => fetch(...))` -> exposes `res.loading`, `res.data`, `res.err`, `res.reload()`. Auto-aborts previous in-flight request on source change or dispose.
 - **DOM, List & Routing**:
   - `mount(container, App)` or `mount(container, <App />)` -> returns `unmount()`.
-  - `<For each={items} key={(it) => it.id}>{(it, itemCtx) => <Row item={it} />}</For>` -> reuses DOM nodes by key; disposes removed `itemCtx`.
-  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1")`, `currentRoute`.
+  - `<For each={items} key={(it) => it.id}>{(item, itemCtx) => <Row item={item} />}</For>` -> `item` is a `ReadonlySignal<T>` updated in place when the same key changes; DOM nodes are reused and removed `itemCtx` is disposed.
+  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1")`, `currentRoute`, or isolated `createRouter({ mode })`.
 
 ## Reactive Binding Rules (CRITICAL)
 

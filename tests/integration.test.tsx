@@ -56,7 +56,7 @@ describe("integration: full component tree lifecycle without leaks", () => {
                 itemCtx.defer(() => {
                   itemDisposedCount += 1;
                 });
-                return <li>{it.title}</li>;
+                return <li>{() => it.get().title}</li>;
               }}
             </For>
           </ul>

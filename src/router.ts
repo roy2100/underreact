@@ -13,6 +13,12 @@ export interface RouterProps {
   mode?: "hash" | "memory";
 }
 
+export interface RouterInstance {
+  readonly currentRoute: ReadonlySignal<string>;
+  navigate(path: string, options?: { mode?: "hash" | "memory" }): void;
+  Router(props: RouterProps, ctx: Context): JSX.Element;
+}
+
 function normalizePath(raw: string): string {
   const cleaned = raw.replace(/^#/, "").trim();
   if (!cleaned || cleaned === "/") {
@@ -26,23 +32,6 @@ function readHashPath(): string {
     return "/";
   }
   return normalizePath(window.location.hash || "/");
-}
-
-let activeMode: "hash" | "memory" = "hash";
-const routeSignal = signal<string>(readHashPath());
-
-export const currentRoute: ReadonlySignal<string> = routeSignal;
-
-export function navigate(path: string, options?: { mode?: "hash" | "memory" }): void {
-  const next = normalizePath(path);
-  const mode = options?.mode ?? activeMode;
-  routeSignal.set(next);
-  if (mode === "hash" && typeof window !== "undefined") {
-    const targetHash = `#${next}`;
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    }
-  }
 }
 
 export function matchRoute(
@@ -71,22 +60,45 @@ export function matchRoute(
   return params;
 }
 
-export function Router(props: RouterProps, ctx: Context): JSX.Element {
-  const mode = props.mode ?? "hash";
-  activeMode = mode;
+export function createRouter(options?: {
+  mode?: "hash" | "memory";
+  initialPath?: string;
+}): RouterInstance {
+  let activeMode: "hash" | "memory" = options?.mode ?? "hash";
+  const initial =
+    options?.initialPath !== undefined
+      ? normalizePath(options.initialPath)
+      : activeMode === "hash"
+        ? readHashPath()
+        : "/";
+  const routeSignal = signal<string>(initial);
 
-  if (mode === "hash" && typeof window !== "undefined") {
-    routeSignal.set(readHashPath());
-    const onHashChange = () => {
-      routeSignal.set(readHashPath());
-    };
-    window.addEventListener("hashchange", onHashChange);
-    ctx.defer(() => window.removeEventListener("hashchange", onHashChange));
+  function navigate(path: string, navOpts?: { mode?: "hash" | "memory" }): void {
+    const next = normalizePath(path);
+    const mode = navOpts?.mode ?? activeMode;
+    routeSignal.set(next);
+    if (mode === "hash" && typeof window !== "undefined") {
+      const targetHash = `#${next}`;
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+    }
   }
 
-  return jsx(
-    "div",
-    {
+  function Router(props: RouterProps, ctx: Context): JSX.Element {
+    const mode = props.mode ?? activeMode;
+    activeMode = mode;
+
+    if (mode === "hash" && typeof window !== "undefined") {
+      routeSignal.set(readHashPath());
+      const onHashChange = () => {
+        routeSignal.set(readHashPath());
+      };
+      window.addEventListener("hashchange", onHashChange);
+      ctx.defer(() => window.removeEventListener("hashchange", onHashChange));
+    }
+
+    return jsx("div", {
       "data-router": mode,
       children: () => {
         const path = routeSignal.get();
@@ -99,6 +111,18 @@ export function Router(props: RouterProps, ctx: Context): JSX.Element {
         }
         return props.fallback ? jsx(props.fallback, { path }) : null;
       },
-    },
-  );
+    });
+  }
+
+  return {
+    currentRoute: routeSignal,
+    navigate,
+    Router,
+  };
 }
+
+const defaultRouter = createRouter({ mode: "hash" });
+
+export const currentRoute: ReadonlySignal<string> = defaultRouter.currentRoute;
+export const navigate = defaultRouter.navigate;
+export const Router = defaultRouter.Router;

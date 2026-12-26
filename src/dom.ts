@@ -1,4 +1,4 @@
-import { createRootContext, type Context } from "./context";
+import { createRootContext, flushContextMounts, type Context } from "./context";
 import { effect, isSignal, untrack, type ReadonlySignal } from "./signal";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -57,35 +57,66 @@ const BOOLEAN_ATTRS = new Set([
   "playsinline",
 ]);
 
-function applyStyle(el: Element, value: unknown): void {
+function clearStyleProp(htmlEl: HTMLElement, prop: string): void {
+  if (prop.startsWith("--")) {
+    htmlEl.style.removeProperty(prop);
+  } else {
+    (htmlEl.style as unknown as Record<string, string>)[prop] = "";
+  }
+}
+
+function applyStyle(el: Element, value: unknown, prevKeys?: Set<string>): void {
   const htmlEl = el as HTMLElement;
   if (value == null || value === false) {
+    if (prevKeys) {
+      prevKeys.clear();
+    }
     el.removeAttribute("style");
     return;
   }
   if (typeof value === "string") {
+    if (prevKeys) {
+      prevKeys.clear();
+    }
     el.setAttribute("style", value);
     return;
   }
   if (typeof value === "object") {
     const styleObj = value as Record<string, string | number | null | undefined>;
+    const nextKeys = new Set<string>();
     for (const [prop, val] of Object.entries(styleObj)) {
       if (val == null) {
-        if (prop.startsWith("--")) {
-          htmlEl.style.removeProperty(prop);
-        } else {
-          (htmlEl.style as unknown as Record<string, string>)[prop] = "";
-        }
-      } else if (prop.startsWith("--")) {
-        htmlEl.style.setProperty(prop, String(val));
+        clearStyleProp(htmlEl, prop);
       } else {
-        (htmlEl.style as unknown as Record<string, string>)[prop] = String(val);
+        nextKeys.add(prop);
+        if (prop.startsWith("--")) {
+          htmlEl.style.setProperty(prop, String(val));
+        } else {
+          (htmlEl.style as unknown as Record<string, string>)[prop] = String(val);
+        }
+      }
+    }
+    if (prevKeys) {
+      for (const oldProp of prevKeys) {
+        if (!nextKeys.has(oldProp)) {
+          clearStyleProp(htmlEl, oldProp);
+        }
+      }
+      prevKeys.clear();
+      for (const k of nextKeys) {
+        prevKeys.add(k);
       }
     }
   }
 }
 
-function applyProp(el: Element, key: string, value: unknown, isSvg: boolean): void {
+function applyProp(
+  el: Element,
+  key: string,
+  value: unknown,
+  isSvg: boolean,
+  prevStyleKeys?: Set<string>,
+): void {
   if (key === "class" || key === "className") {
     const classStr = value == null || value === false ? "" : String(value);
     if (isSvg) {
@@ -101,7 +132,15 @@ function applyProp(el: Element, key: string, value: unknown, isSvg: boolean): vo
   }
 
   if (key === "style") {
-    applyStyle(el, value);
+    applyStyle(el, value, prevStyleKeys);
+    return;
+  }
+
+  if (key === "innerHTML") {
+    const html = value == null ? "" : String(value);
+    if (el.innerHTML !== html) {
+      el.innerHTML = html;
+    }
     return;
   }
 
@@ -186,8 +225,9 @@ function bindProps(
     }
 
     if (isSignal(rawValue)) {
+      const prevStyleKeys = key === "style" ? new Set<string>() : undefined;
       const dispose = effect(() => {
-        applyProp(el, key, rawValue.get(), isSvg);
+        applyProp(el, key, rawValue.get(), isSvg, prevStyleKeys);
       });
       ctx.defer(dispose);
       continue;
@@ -195,8 +235,9 @@ function bindProps(
 
     if (typeof rawValue === "function") {
       const getter = rawValue as () => unknown;
+      const prevStyleKeys = key === "style" ? new Set<string>() : undefined;
       const dispose = effect(() => {
-        applyProp(el, key, getter(), isSvg);
+        applyProp(el, key, getter(), isSvg, prevStyleKeys);
       });
       ctx.defer(dispose);
       continue;
@@ -364,8 +405,13 @@ function materializeReactive(
       currentNodes = untrack(() => materializeChild(value, branchCtx, isSvg));
     }
 
-    if (initialized && anchor.parentNode !== null && currentNodes.length > 0) {
-      insertNodesBefore(anchor.parentNode, currentNodes, anchor);
+    if (initialized && anchor.parentNode !== null) {
+      if (currentNodes.length > 0) {
+        insertNodesBefore(anchor.parentNode, currentNodes, anchor);
+      }
+      if (currentBranchCtx !== null) {
+        flushContextMounts(currentBranchCtx);
+      }
     }
   });
 
@@ -400,6 +446,7 @@ export function mount(
   for (let i = 0; i < nodes.length; i += 1) {
     container.appendChild(nodes[i]);
   }
+  flushContextMounts(rootCtx);
 
   return () => {
     rootCtx.dispose();
