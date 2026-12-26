@@ -365,4 +365,94 @@ describe("underreact zero-rerender & dependency-isolation invariants", () => {
     expect(disposeCount).toBe(1);
     container.remove();
   });
+
+  it("removes dynamically updated inner reactive and <For> nodes cleanly when an outer branch re-runs", () => {
+    const container = createContainer();
+    const outer = signal("file-a");
+    const inner = signal("v1");
+    const items = signal(["x"]);
+
+    function NestedChild(_props: Record<string, never>, _ctx: Context) {
+      return (
+        <>
+          {() => {
+            const label = `${outer.get()}:${inner.get()}`;
+            return <div class="nested-view">{label}</div>;
+          }}
+        </>
+      );
+    }
+
+    function NestedForChild(_props: Record<string, never>, _ctx: Context) {
+      return (
+        <For each={items} key={(k) => k}>
+          {(k) => <span class="for-chip">{k}</span>}
+        </For>
+      );
+    }
+
+    const unmount = mount(
+      container,
+      <div class="host">
+        {() => {
+          const cur = outer.get();
+          return (
+            <>
+              <NestedChild />
+              {cur === "file-a" ? <NestedForChild /> : null}
+            </>
+          );
+        }}
+      </div>,
+    );
+
+    expect(container.querySelectorAll(".nested-view")).toHaveLength(1);
+    expect(container.querySelectorAll(".for-chip")).toHaveLength(1);
+
+    // Mutate inner reactive branch and inner <For> BEFORE outer branch re-runs
+    inner.set("v2");
+    items.set(["x", "y", "z"]);
+    expect(container.querySelectorAll(".nested-view")).toHaveLength(1);
+    expect(container.querySelector(".nested-view")?.textContent).toBe("file-a:v2");
+    expect(container.querySelectorAll(".for-chip")).toHaveLength(3);
+
+    // Now re-run outer branch: zero zombie nodes may remain!
+    outer.set("file-b");
+    expect(container.querySelectorAll(".nested-view")).toHaveLength(1);
+    expect(container.querySelector(".nested-view")?.textContent).toBe("file-b:v2");
+    expect(container.querySelectorAll(".for-chip")).toHaveLength(0);
+
+    unmount();
+    expect(container.querySelectorAll(".nested-view")).toHaveLength(0);
+    container.remove();
+  });
+
+  it("serializes boolean values as 'true'/'false' for aria-* and enumerated HTML attributes", () => {
+    const container = createContainer();
+    const selected = signal(true);
+    const draggable = signal(false);
+
+    const unmount = mount(
+      container,
+      <div
+        role="option"
+        aria-selected={selected}
+        aria-expanded={false}
+        draggable={draggable}
+      />,
+    );
+
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.getAttribute("aria-selected")).toBe("true");
+    expect(el.getAttribute("aria-expanded")).toBe("false");
+    expect(el.getAttribute("draggable")).toBe("false");
+
+    selected.set(false);
+    draggable.set(true);
+    expect(el.getAttribute("aria-selected")).toBe("false");
+    expect(el.getAttribute("draggable")).toBe("true");
+
+    unmount();
+    container.remove();
+  });
 });
