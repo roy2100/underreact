@@ -4,6 +4,10 @@ import path from "node:path";
 export default defineConfig({
   resolve: {
     alias: {
+      "underreact/x/ui/portal": path.resolve(import.meta.dirname, "x/ui/portal.ts"),
+      "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "x/ui/dialog.ts"),
+      "underreact/x/ui/tabs": path.resolve(import.meta.dirname, "x/ui/tabs.ts"),
+      "underreact/x/ui/select": path.resolve(import.meta.dirname, "x/ui/select.ts"),
       "underreact/x/icon": path.resolve(import.meta.dirname, "x/icon/lucide.ts"),
       "underreact/jsx-dev-runtime": path.resolve(import.meta.dirname, "src/jsx-dev-runtime.ts"),
       "underreact/jsx-runtime": path.resolve(import.meta.dirname, "src/jsx-runtime.ts"),

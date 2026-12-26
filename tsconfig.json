@@ -13,6 +13,10 @@
     "jsxImportSource": "underreact",
     "types": ["node"],
     "paths": {
+      "underreact/x/ui/portal": ["./x/ui/portal.ts"],
+      "underreact/x/ui/dialog": ["./x/ui/dialog.ts"],
+      "underreact/x/ui/tabs": ["./x/ui/tabs.ts"],
+      "underreact/x/ui/select": ["./x/ui/select.ts"],
       "underreact/x/icon": ["./x/icon/lucide.ts"],
       "underreact/jsx-runtime": ["./src/jsx-runtime.ts"],
       "underreact/jsx-dev-runtime": ["./src/jsx-dev-runtime.ts"],
