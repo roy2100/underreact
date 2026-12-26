@@ -14,11 +14,11 @@
     "./x/ui/select": "./x/ui/select.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit && tsc -p examples/bun-minimal/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node examples/desktop-demo/e2e.mjs",
-    "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src site/src",
+    "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src site/src",
     "dev:site": "vite site",
     "build:site": "vite build site",
     "verify": "pnpm run typecheck && pnpm test && pnpm run check:jsx && pnpm run test:e2e"

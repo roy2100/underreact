@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "underreact",
+    "paths": {
+      "underreact": ["../../src/index.ts"],
+      "underreact/jsx-runtime": ["../../src/jsx-runtime.ts"],
+      "underreact/jsx-dev-runtime": ["../../src/jsx-dev-runtime.ts"]
+    }
+  },
+  "include": ["src"]
+}

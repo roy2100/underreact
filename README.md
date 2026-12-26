@@ -108,12 +108,22 @@ For a deeper architectural comparison against **React 18, Vue 3, and SolidJS** (
 
 ```bash
 pnpm install
-pnpm run typecheck          # tsc --noEmit (core + desktop demo)
+pnpm run typecheck          # tsc --noEmit (core + examples + site)
 pnpm test                   # vitest run
 pnpm run check:jsx          # AST check for bare .get() in JSX
 pnpm run test:e2e           # Playwright E2E against vite dev
 pnpm run verify             # run all checks above
 npx vite examples/desktop-demo
+```
+
+### Zero-Dependency Bun Example
+
+Want zero `node_modules` for dev, typecheck, test, and production builds? See [examples/bun-minimal](./examples/bun-minimal):
+
+```bash
+cd examples/bun-minimal
+bun run dev                 # native Bun HTML dev server + HMR
+bun run verify              # bun check + bun test + bun build
 ```
 
 See [VISION.md](./VISION.md) for the project's mission, values, and non-goals, and [AGENTS.md](./AGENTS.md) for the concise API reference and anti-patterns guide.
