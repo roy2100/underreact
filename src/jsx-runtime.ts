@@ -107,6 +107,9 @@ export interface HTMLInputAttributes extends DOMAttributes<HTMLInputElement> {
   max?: Reactive<string | number | undefined>;
   step?: Reactive<string | number | undefined>;
   autocomplete?: Reactive<string | undefined>;
+  autocapitalize?: Reactive<string | undefined>;
+  autocorrect?: Reactive<string | undefined>;
+  spellcheck?: Reactive<boolean | "true" | "false" | undefined>;
   autofocus?: Reactive<boolean | undefined>;
   autoFocus?: Reactive<boolean | undefined>;
 }
@@ -187,6 +190,14 @@ export interface SVGAttributes<T extends SVGElement = SVGElement> extends DOMAtt
   "stroke-width"?: Reactive<number | string | undefined>;
   "stroke-linecap"?: Reactive<string | undefined>;
   "stroke-linejoin"?: Reactive<string | undefined>;
+  "stroke-opacity"?: Reactive<number | string | undefined>;
+  "stroke-dasharray"?: Reactive<string | undefined>;
+  "text-anchor"?: Reactive<string | undefined>;
+  "font-size"?: Reactive<number | string | undefined>;
+  "pointer-events"?: Reactive<string | undefined>;
+  "stop-color"?: Reactive<string | undefined>;
+  "stop-opacity"?: Reactive<number | string | undefined>;
+  offset?: Reactive<number | string | undefined>;
   d?: Reactive<string | undefined>;
   cx?: Reactive<number | string | undefined>;
   cy?: Reactive<number | string | undefined>;
@@ -273,6 +284,8 @@ export namespace JSX {
     polygon: SVGAttributes<SVGPolygonElement>;
     text: SVGAttributes<SVGTextElement>;
     defs: SVGAttributes<SVGDefsElement>;
+    linearGradient: SVGAttributes<SVGLinearGradientElement>;
+    stop: SVGAttributes<SVGStopElement>;
     use: SVGAttributes<SVGUseElement>;
     // Fallback for less common HTML/SVG tags
     [tagName: string]: DOMAttributes<any>;
