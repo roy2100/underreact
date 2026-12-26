@@ -1,0 +1,199 @@
+import { describe, expect, it, vi } from "vitest";
+import { createRootContext } from "../src/context";
+import { signal } from "../src/signal";
+
+describe("context", () => {
+  it("runs defer callbacks in LIFO order and is idempotent", () => {
+    const ctx = createRootContext();
+    const order: string[] = [];
+
+    ctx.defer(() => order.push("first"));
+    ctx.defer(() => order.push("second"));
+    ctx.defer(() => order.push("third"));
+
+    expect(ctx.signal.aborted).toBe(false);
+
+    ctx.dispose();
+    expect(ctx.signal.aborted).toBe(true);
+    expect(order).toEqual(["third", "second", "first"]);
+
+    // Idempotent second dispose
+    ctx.dispose();
+    expect(order).toEqual(["third", "second", "first"]);
+
+    // Defer registered after dispose runs immediately
+    ctx.defer(() => order.push("late"));
+    expect(order).toEqual(["third", "second", "first", "late"]);
+  });
+
+  it("isolates errors thrown in defer callbacks so remaining defers still execute", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ctx = createRootContext();
+    const order: string[] = [];
+
+    ctx.defer(() => order.push("first"));
+    ctx.defer(() => {
+      order.push("boom");
+      throw new Error("cleanup failure");
+    });
+    ctx.defer(() => order.push("third"));
+
+    ctx.dispose();
+
+    expect(order).toEqual(["third", "boom", "first"]);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
+  });
+
+  it("cascades dispose and AbortSignal through nested derived contexts", () => {
+    const root = createRootContext();
+    const childA = root.derive();
+    const childB = root.derive();
+    const grandChild = childA.derive();
+
+    const events: string[] = [];
+    root.defer(() => events.push("root"));
+    childA.defer(() => events.push("childA"));
+    childB.defer(() => events.push("childB"));
+    grandChild.defer(() => events.push("grandChild"));
+
+    const abortEvents: string[] = [];
+    root.signal.addEventListener("abort", () => abortEvents.push("root"));
+    childA.signal.addEventListener("abort", () => abortEvents.push("childA"));
+    grandChild.signal.addEventListener("abort", () => abortEvents.push("grandChild"));
+
+    root.dispose();
+
+    expect(root.signal.aborted).toBe(true);
+    expect(childA.signal.aborted).toBe(true);
+    expect(childB.signal.aborted).toBe(true);
+    expect(grandChild.signal.aborted).toBe(true);
+    expect(events).toEqual(["childB", "grandChild", "childA", "root"]);
+    expect(abortEvents).toEqual(["root", "childA", "grandChild"]);
+
+    // Deriving from an already-disposed context returns an already-aborted context
+    const deadChild = root.derive();
+    expect(deadChild.signal.aborted).toBe(true);
+  });
+
+  it("watch tracks source, cleans up previous run via onCleanup, and stops on dispose", () => {
+    const ctx = createRootContext();
+    const count = signal(1);
+    const other = signal(100);
+    const log: string[] = [];
+
+    ctx.watch(
+      count,
+      (val, onCleanup) => {
+        // Reading `other.get()` inside watch callback must NOT subscribe to `other`
+        log.push(`run:${val}:${other.get()}`);
+        onCleanup(() => log.push(`cleanup:${val}`));
+      },
+      { immediate: true },
+    );
+
+    expect(log).toEqual(["run:1:100"]);
+
+    other.set(200);
+    expect(log).toEqual(["run:1:100"]);
+
+    count.set(2);
+    expect(log).toEqual(["run:1:100", "cleanup:1", "run:2:200"]);
+
+    ctx.dispose();
+    expect(log).toEqual(["run:1:100", "cleanup:1", "run:2:200", "cleanup:2"]);
+
+    count.set(3);
+    expect(log).toEqual(["run:1:100", "cleanup:1", "run:2:200", "cleanup:2"]);
+  });
+
+  it("watch without immediate waits for first change", () => {
+    const ctx = createRootContext();
+    const a = signal(1);
+    const seen: number[] = [];
+
+    ctx.watch(
+      () => a.get() * 10,
+      (val) => {
+        seen.push(val);
+      },
+    );
+
+    expect(seen).toEqual([]);
+    a.set(2);
+    expect(seen).toEqual([20]);
+    ctx.dispose();
+  });
+
+  it("resource aborts stale in-flight requests on rapid source changes and prevents races", async () => {
+    const ctx = createRootContext();
+    const query = signal("a");
+
+    const resolvers = new Map<
+      string,
+      { resolve: (v: string) => void; reject: (e: unknown) => void; signal: AbortSignal }
+    >();
+
+    const res = ctx.resource(query, (q, abortSignal) => {
+      return new Promise<string>((resolve, reject) => {
+        resolvers.set(q, { resolve, reject, signal: abortSignal });
+      });
+    });
+
+    expect(res.loading.get()).toBe(true);
+    expect(res.data.get()).toBeUndefined();
+    expect(resolvers.get("a")!.signal.aborted).toBe(false);
+
+    // Rapidly change query before "a" finishes
+    query.set("ab");
+    expect(resolvers.get("a")!.signal.aborted).toBe(true);
+    expect(resolvers.get("ab")!.signal.aborted).toBe(false);
+
+    // Resolve the newer request "ab" first
+    resolvers.get("ab")!.resolve("result:ab");
+    await Promise.resolve();
+    expect(res.loading.get()).toBe(false);
+    expect(res.data.get()).toBe("result:ab");
+    expect(res.err.get()).toBeUndefined();
+
+    // Now resolve the stale request "a" late — must NOT overwrite "result:ab"
+    resolvers.get("a")!.resolve("result:a");
+    await Promise.resolve();
+    expect(res.data.get()).toBe("result:ab");
+
+    // Test reload() and error handling
+    res.reload();
+    expect(res.loading.get()).toBe(true);
+    resolvers.get("ab")!.reject(new Error("network down"));
+    await Promise.resolve();
+    expect(res.loading.get()).toBe(false);
+    expect(res.err.get()?.message).toBe("network down");
+
+    // Test dispose aborts in-flight request
+    res.reload();
+    const inflightSignal = resolvers.get("ab")!.signal;
+    expect(inflightSignal.aborted).toBe(false);
+    ctx.dispose();
+    expect(inflightSignal.aborted).toBe(true);
+  });
+
+  it("resource with null source fetches once and supports reload()", async () => {
+    const ctx = createRootContext();
+    let count = 0;
+
+    const res = ctx.resource(null, async (_val, _sig) => {
+      count += 1;
+      return `v${count}`;
+    });
+
+    await Promise.resolve();
+    expect(res.data.get()).toBe("v1");
+    expect(res.loading.get()).toBe(false);
+
+    res.reload();
+    await Promise.resolve();
+    expect(res.data.get()).toBe("v2");
+
+    ctx.dispose();
+  });
+});
