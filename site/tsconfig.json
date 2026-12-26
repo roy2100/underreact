@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "underreact",
+    "paths": {
+      "underreact/x/icon": ["../x/icon/lucide.ts"],
+      "underreact/x/ui/portal": ["../x/ui/portal.ts"],
+      "underreact/x/ui/dialog": ["../x/ui/dialog.ts"],
+      "underreact/x/ui/tabs": ["../x/ui/tabs.ts"],
+      "underreact/x/ui/select": ["../x/ui/select.ts"],
+      "underreact/jsx-runtime": ["../src/jsx-runtime.ts"],
+      "underreact/jsx-dev-runtime": ["../src/jsx-dev-runtime.ts"],
+      "underreact": ["../src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}
