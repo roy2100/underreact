@@ -78,6 +78,110 @@ describe("router", () => {
     expect(r1.currentRoute.get()).toBe("/a/1");
     expect(r2.currentRoute.get()).toBe("/b");
   });
+
+  it("supports history mode, replaceState, and preserves mounted route on query-only updates", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    window.history.replaceState(null, "", "/metrics?type=steps");
+
+    const r = createRouter({ mode: "history" });
+    let mounts = 0;
+
+    function Metrics(_props: { params: Record<string, string> }, _ctx: Context) {
+      mounts += 1;
+      return <div class="metrics">{r.search}</div>;
+    }
+
+    function Other(_props: { params: Record<string, string> }, _ctx: Context) {
+      return <div class="other">Other</div>;
+    }
+
+    const unmount = mount(
+      container,
+      <r.Router
+        routes={[
+          { path: "/metrics", component: Metrics },
+          { path: "/other", component: Other },
+        ]}
+      />,
+    );
+
+    expect(r.pathname.get()).toBe("/metrics");
+    expect(r.search.get()).toBe("?type=steps");
+    expect(r.currentRoute.get()).toBe("/metrics?type=steps");
+    expect(mounts).toBe(1);
+    expect(container.querySelector(".metrics")!.textContent).toBe("?type=steps");
+
+    // Query-only update must NOT remount Metrics
+    r.navigate("/metrics?type=sleep", { replace: true });
+    expect(window.location.pathname).toBe("/metrics");
+    expect(window.location.search).toBe("?type=sleep");
+    expect(r.search.get()).toBe("?type=sleep");
+    expect(mounts).toBe(1);
+    expect(container.querySelector(".metrics")!.textContent).toBe("?type=sleep");
+
+    // Pathname change mounts Other
+    r.navigate("/other");
+    expect(window.location.pathname).toBe("/other");
+    expect(r.pathname.get()).toBe("/other");
+    expect(r.search.get()).toBe("");
+    expect(container.querySelector(".other")!.textContent).toBe("Other");
+
+    // History fragment preservation & popstate sync
+    r.navigate("/metrics?type=weight#chart");
+    expect(r.currentRoute.get()).toBe("/metrics?type=weight#chart");
+    expect(r.pathname.get()).toBe("/metrics");
+    expect(r.search.get()).toBe("?type=weight");
+    expect(mounts).toBe(2);
+
+    // Leading double slashes must collapse so pushState never throws SecurityError
+    r.navigate("//metrics?type=hr");
+    expect(window.location.pathname).toBe("/metrics");
+    expect(r.pathname.get()).toBe("/metrics");
+    expect(r.search.get()).toBe("?type=hr");
+
+    window.history.replaceState(null, "", "/other?from=back");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(r.pathname.get()).toBe("/other");
+    expect(r.search.get()).toBe("?from=back");
+    expect(container.querySelector(".other")!.textContent).toBe("Other");
+
+    unmount();
+    container.remove();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("supports replace option in hash mode without remounting on query-only updates", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    window.history.replaceState(null, "", "/#/items?tab=a");
+
+    const r = createRouter({ mode: "hash" });
+    let mounts = 0;
+
+    function Items(_props: { params: Record<string, string> }, _ctx: Context) {
+      mounts += 1;
+      return <div class="items">{r.search}</div>;
+    }
+
+    const unmount = mount(
+      container,
+      <r.Router routes={[{ path: "/items", component: Items }]} />,
+    );
+
+    expect(r.pathname.get()).toBe("/items");
+    expect(r.search.get()).toBe("?tab=a");
+    expect(mounts).toBe(1);
+
+    r.navigate("/items?tab=b", { replace: true });
+    expect(window.location.hash).toBe("#/items?tab=b");
+    expect(r.search.get()).toBe("?tab=b");
+    expect(mounts).toBe(1);
+
+    unmount();
+    container.remove();
+    window.history.replaceState(null, "", "/");
+  });
 });
 
 describe("check-underreact static JSX guardrail", () => {

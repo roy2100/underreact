@@ -28,6 +28,8 @@ export {
   navigate,
   currentRoute,
   matchRoute,
+  type RouterMode,
+  type NavigateOptions,
   type RouteDefinition,
   type RouterProps,
   type RouterInstance,
