@@ -8,6 +8,7 @@
   - `const count = signal(0)` -> `count.get()`, `count.peek()`, `count.set(1)`, `count.update(n => n + 1)`.
   - `const doubled = computed(() => count.get() * 2)` -> lazy, cached, glitch-free `ReadonlySignal<T>`.
   - `batch(() => { a.set(1); b.set(2); })` -> coalesces synchronous writes.
+  - `MaybeReactive<T>` & `read(val)` -> accept plain values, `ReadonlySignal<T>`, or thunks `() => T` in reusable component props without rewriting unwrap helpers.
 - **Lifecycle & Async (`src/context.ts`)**:
   - Every component has signature `(props: P, ctx: Context) => JSX.Element`.
   - `ctx.defer(fn)` -> runs cleanup in LIFO order when component/branch unmounts.
@@ -20,7 +21,17 @@
   - `mount(container, App)` or `mount(container, <App />)` -> returns `unmount()`.
   - `<For each={items} key={(it) => it.id}>{(item, itemCtx) => <Row item={item} />}</For>` -> `item` is a `ReadonlySignal<T>` updated in place when the same key changes; DOM nodes are reused and removed `itemCtx` is disposed.
   - `<ErrorBoundary fallback={(err, reset) => ...}>{children}</ErrorBoundary>` -> isolates synchronous render crashes per panel, disposes partial `ctx`, and recovers via `reset()`.
-  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1")`, `currentRoute`, or isolated `createRouter({ mode })`.
+  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1", { replace?: boolean })`, `currentRoute`, or isolated `createRouter({ mode: "hash" | "history" | "memory" })` -> exposes `currentRoute`, `pathname`, and `search` signals (`Router` subscribes to `pathname` only, so query/hash updates do not remount active routes).
+
+## Official Extensions (`x/` — Zero Runtime Dependencies)
+
+- **`underreact/x/icon`** (`x/icon/lucide.ts`):
+  - `<Icon icon={Search} size={18} strokeWidth={2} />` -> structural `IconNode` adapter compatible with `lucide` icon exports (zero dependency on `lucide`; supports reactive `MaybeReactive` props).
+- **`underreact/x/ui/*`** (headless, unstyled primitives using `data-state` & WAI-ARIA):
+  - `underreact/x/ui/portal`: `Portal`, `bindPortal`, reference-counted `lockBodyScroll()`, and LIFO `pushEscapeHandler()` for nested overlays.
+  - `underreact/x/ui/dialog`: `Dialog`, `AlertDialog`, and promise-based `createConfirm<T>()` (auto-settles superseded prompts with `false`).
+  - `underreact/x/ui/tabs`: `Tabs` with horizontal/vertical arrow keys, `Home`/`End`, disabled skipping, and roving DOM focus.
+  - `underreact/x/ui/select`: `Select` with viewport-aware flip positioning, keyboard navigation, LIFO Escape, and `renderIcon`/`renderIndicator` slots.
 
 ## Reactive Binding Rules (CRITICAL)
 
@@ -42,20 +53,25 @@
   - Use standard kebab-case SVG attributes (`stroke-width`, `stroke-linecap`), not React camelCase (`strokeWidth`).
   - Always include explicit CSS units in `style` objects (`{ marginTop: "2px" }`, never `{ marginTop: 2 }`).
 
-## Vendor Integration (Wails / Tauri)
+## Vendor Integration (Wails / Tauri / PWAs)
 
-Copy `underreact/src/` into `src/vendor/underreact/`.
+Copy `underreact/src/` into `src/vendor/underreact/` (and optionally `underreact/x/` into `src/vendor/underreact/x/`).
 
-`tsconfig.json`:
+`tsconfig.json` (also read directly by `Bun.build`):
 ```json
 {
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "underreact",
     "paths": {
-      "underreact": ["./src/vendor/underreact/index.ts"],
+      "underreact/x/icon": ["./src/vendor/underreact/x/icon/lucide.ts"],
+      "underreact/x/ui/portal": ["./src/vendor/underreact/x/ui/portal.ts"],
+      "underreact/x/ui/dialog": ["./src/vendor/underreact/x/ui/dialog.ts"],
+      "underreact/x/ui/tabs": ["./src/vendor/underreact/x/ui/tabs.ts"],
+      "underreact/x/ui/select": ["./src/vendor/underreact/x/ui/select.ts"],
       "underreact/jsx-runtime": ["./src/vendor/underreact/jsx-runtime.ts"],
-      "underreact/jsx-dev-runtime": ["./src/vendor/underreact/jsx-dev-runtime.ts"]
+      "underreact/jsx-dev-runtime": ["./src/vendor/underreact/jsx-dev-runtime.ts"],
+      "underreact": ["./src/vendor/underreact/index.ts"]
     }
   }
 }
@@ -65,6 +81,11 @@ Copy `underreact/src/` into `src/vendor/underreact/`.
 ```ts
 resolve: {
   alias: {
+    "underreact/x/icon": path.resolve(import.meta.dirname, "src/vendor/underreact/x/icon/lucide.ts"),
+    "underreact/x/ui/portal": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/portal.ts"),
+    "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/dialog.ts"),
+    "underreact/x/ui/tabs": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/tabs.ts"),
+    "underreact/x/ui/select": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/select.ts"),
     "underreact/jsx-dev-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-dev-runtime.ts"),
     "underreact/jsx-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-runtime.ts"),
     "underreact": path.resolve(import.meta.dirname, "src/vendor/underreact/index.ts"),
