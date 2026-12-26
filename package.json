@@ -9,10 +9,12 @@
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:jsx": "node scripts/check-underreact.ts"
+    "test:e2e": "node examples/desktop-demo/e2e.mjs",
+    "check:jsx": "node scripts/check-underreact.ts src tests examples/desktop-demo/src",
+    "verify": "pnpm run typecheck && pnpm test && pnpm run check:jsx && pnpm run test:e2e"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

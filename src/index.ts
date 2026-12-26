@@ -21,6 +21,7 @@ export {
 } from "./dom";
 
 export { For, type ForProps } from "./for";
+export { ErrorBoundary, type ErrorBoundaryProps } from "./error-boundary";
 export {
   createRouter,
   Router,

@@ -19,6 +19,7 @@
 - **DOM, List & Routing**:
   - `mount(container, App)` or `mount(container, <App />)` -> returns `unmount()`.
   - `<For each={items} key={(it) => it.id}>{(item, itemCtx) => <Row item={item} />}</For>` -> `item` is a `ReadonlySignal<T>` updated in place when the same key changes; DOM nodes are reused and removed `itemCtx` is disposed.
+  - `<ErrorBoundary fallback={(err, reset) => ...}>{children}</ErrorBoundary>` -> isolates synchronous render crashes per panel, disposes partial `ctx`, and recovers via `reset()`.
   - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1")`, `currentRoute`, or isolated `createRouter({ mode })`.
 
 ## Reactive Binding Rules (CRITICAL)

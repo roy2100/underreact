@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { For, mount, signal, type Context } from "underreact";
+import { ErrorBoundary, For, mount, signal, type Context } from "underreact";
 
 function createContainer(): HTMLDivElement {
   const el = document.createElement("div");
@@ -301,6 +301,50 @@ describe("JSX runtime & DOM bindings", () => {
     expect(connectedLog).toEqual([true, true]);
 
     unmount();
+    container.remove();
+  });
+
+  it("ErrorBoundary catches render errors, disposes leaked child ctx, and supports reset()", () => {
+    const container = createContainer();
+    let shouldCrash = true;
+    const cleanedUp: string[] = [];
+
+    function CrashyPanel(_props: Record<string, never>, ctx: Context) {
+      ctx.defer(() => cleanedUp.push("crashy-partial"));
+      if (shouldCrash) {
+        throw new Error("corrupted payload");
+      }
+      return <div class="ok">Recovered!</div>;
+    }
+
+    const unmount = mount(
+      container,
+      <ErrorBoundary
+        fallback={(err, reset) => (
+          <div class="fallback">
+            <span>{err.message}</span>
+            <button class="retry" onClick={reset}>
+              Retry
+            </button>
+          </div>
+        )}
+      >
+        <CrashyPanel />
+      </ErrorBoundary>,
+    );
+
+    expect(container.querySelector(".fallback span")?.textContent).toBe("corrupted payload");
+    // Partial defer registered before throw must have been cleaned up immediately
+    expect(cleanedUp).toEqual(["crashy-partial"]);
+
+    shouldCrash = false;
+    (container.querySelector(".retry") as HTMLButtonElement).click();
+
+    expect(container.querySelector(".fallback")).toBeNull();
+    expect(container.querySelector(".ok")?.textContent).toBe("Recovered!");
+
+    unmount();
+    expect(cleanedUp).toEqual(["crashy-partial", "crashy-partial"]);
     container.remove();
   });
 });
