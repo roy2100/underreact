@@ -156,7 +156,16 @@ export function Select<V extends string>(
         if (menuEl && e.target instanceof Node && menuEl.contains(e.target)) {
           return;
         }
-        close();
+        if (!triggerEl) {
+          close();
+          return;
+        }
+        const rect = triggerEl.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+          close();
+          return;
+        }
+        positionMenu();
       };
 
       document.addEventListener("mousedown", onDocDown);
