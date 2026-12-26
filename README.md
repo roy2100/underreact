@@ -102,6 +102,8 @@ Measured on [GitNap](https://github.com/roy2100/gitnap) before (`57feba6`, React
 - **Modest idle memory delta in WebView apps**: In a macOS `WKWebView` app, ~90 MB of baseline footprint comes from WebKit itself and ~25 MB from the native shell; React's idle runtime is only a few MB. `underreact`'s runtime advantage shows up more in bundle parse time and avoiding VDOM/Fiber allocations during frequent updates.
 - **Focused scope**: No SSR/hydration, no concurrent time-slicing, and no React component ecosystem. Choose `underreact` when auditability, tiny bundles, explicit resource lifetimes, and zero-magic debugging matter more than ecosystem breadth.
 
+For a deeper architectural comparison against **React 18, Vue 3, and SolidJS** (including per-file source breakdown and full `GitNap` benchmark data), see [docs/framework-comparison.md](./docs/framework-comparison.md).
+
 ## Development & Verification
 
 ```bash
