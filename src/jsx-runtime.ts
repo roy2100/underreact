@@ -112,6 +112,7 @@ export interface HTMLInputAttributes extends DOMAttributes<HTMLInputElement> {
   spellcheck?: Reactive<boolean | "true" | "false" | undefined>;
   autofocus?: Reactive<boolean | undefined>;
   autoFocus?: Reactive<boolean | undefined>;
+  accept?: Reactive<string | undefined>;
 }
 
 export interface HTMLTextAreaAttributes extends DOMAttributes<HTMLTextAreaElement> {
@@ -213,6 +214,7 @@ export interface SVGAttributes<T extends SVGElement = SVGElement> extends DOMAtt
   points?: Reactive<string | undefined>;
   transform?: Reactive<string | undefined>;
   opacity?: Reactive<number | string | undefined>;
+  gradientUnits?: Reactive<string | undefined>;
 }
 
 export namespace JSX {
