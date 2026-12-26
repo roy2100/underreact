@@ -1,16 +1,16 @@
 # underreact
 
-Go-style, zero-magic, zero-VDOM TSX frontend framework for Wails / Tauri desktop apps and lightweight web tools.
+Go-style, zero-magic, zero-VDOM TSX frontend framework for client-side apps — Wails / Tauri desktop apps, PWAs, and local-first web tools.
 
 - **Zero runtime dependencies** & **zero custom compiler plugins** (standard TypeScript `jsx: "react-jsx"`, `jsxImportSource: "underreact"`).
 - **Explicit `ctx: Context`** instead of implicit global owners or hooks (`ctx.defer`, `ctx.onMount`, `ctx.signal`, `ctx.watch`, `ctx.resource`).
 - **Explicit `Signal<T>`** instead of `Proxy` magic (`signal`, `computed`, `batch`, glitch-free Push-Pull dependency tracking).
-- **Complete desktop primitives**: keyed `<For>` (with reactive item signals), `<ErrorBoundary>`, `createRouter()` / `<Router>`, SVG namespace support, and cursor-safe inputs.
+- **Complete app primitives**: keyed `<For>` (with reactive item signals), `<ErrorBoundary>`, `createRouter()` / `<Router>`, SVG namespace support, and cursor-safe inputs.
 - **Source-distributed** directly as TypeScript (`exports` point to `./src/*.ts`); **~5 KB** minified + gzipped core.
 
 ## Install
 
-### Option A: Vendor directly (recommended for Wails / Tauri)
+### Option A: Vendor directly (recommended for Wails / Tauri & self-contained apps)
 
 Copy `src/` into your project's `src/vendor/underreact/` and configure aliases in `tsconfig.json` and `vite.config.ts` (see [AGENTS.md](./AGENTS.md)).
 
@@ -100,7 +100,7 @@ Measured on [GitNap](https://github.com/roy2100/gitnap) before (`57feba6`, React
 
 - **~15% more verbose app code**: In `GitNap`, pure component TS/TSX grew by ~15% (+1,106 lines excluding thin icon/virtualizer adapters) because reactive boundaries (`{() => ...}`, `ReadonlySignal<T>` props, `ctx.watch`) are explicit rather than implicit re-renders.
 - **Modest idle memory delta in WebView apps**: In a macOS `WKWebView` app, ~90 MB of baseline footprint comes from WebKit itself and ~25 MB from the native shell; React's idle runtime is only a few MB. `underreact`'s runtime advantage shows up more in bundle parse time and avoiding VDOM/Fiber allocations during frequent updates.
-- **Focused scope**: No SSR/hydration, no concurrent time-slicing, and no React component ecosystem. Choose `underreact` when auditability, tiny bundles, explicit resource lifetimes, and zero-magic debugging matter more than ecosystem breadth.
+- **Focused scope (client-side apps only)**: No SSR/hydration (not for SEO/content sites), no concurrent time-slicing, and no React component ecosystem. Choose `underreact` for desktop WebViews, PWAs, and local-first tools when auditability, tiny bundles, explicit resource lifetimes, and zero-magic debugging matter more than ecosystem breadth.
 
 For a deeper architectural comparison against **React 18, Vue 3, and SolidJS** (including per-file source breakdown and full `GitNap` benchmark data), see [docs/framework-comparison.md](./docs/framework-comparison.md).
 
