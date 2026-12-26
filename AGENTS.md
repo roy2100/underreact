@@ -33,10 +33,14 @@
 - **NEVER call `.get()` directly at top level of JSX**:
   - Bad: `<div>{count.get()}</div>` (evaluates once, never updates!)
   - Good: `<div>{count}</div>` or `<div>{() => count.get() * 2}</div>`
-  - Run `npm run check:jsx` (`node scripts/check-underreact.ts <dir>`) to catch mistakes.
+  - Run `pnpm run check:jsx` (`node scripts/check-underreact.ts <dir>`) to catch mistakes.
 - **NEVER use React hooks or implicit cleanup** (`useState`, `useEffect`, `onCleanup`). Use `signal()` and `ctx.watch()` / `ctx.defer()`.
 - **NEVER forget `ctx.defer`** when attaching `window` / `document` listeners or `setInterval`.
 - **NEVER rely on `Proxy` or mutating objects in place**: always call `sig.set(next)` / `sig.update(...)` with a new reference.
+- **NEVER assume React DOM quirks**:
+  - Use `onInput` for text `<input>` / `<textarea>` live updates (`onChange` is for checkboxes / `<select>`).
+  - Use standard kebab-case SVG attributes (`stroke-width`, `stroke-linecap`), not React camelCase (`strokeWidth`).
+  - Always include explicit CSS units in `style` objects (`{ marginTop: "2px" }`, never `{ marginTop: 2 }`).
 
 ## Vendor Integration (Wails / Tauri)
 
