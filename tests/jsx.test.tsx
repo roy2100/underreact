@@ -347,4 +347,47 @@ describe("JSX runtime & DOM bindings", () => {
     expect(cleanedUp).toEqual(["crashy-partial", "crashy-partial"]);
     container.remove();
   });
+
+  it("does not leak signals read in ctx.onMount or ctx.defer into enclosing reactive branches", () => {
+    const container = createContainer();
+    const show = signal(false);
+    const inner = signal(0);
+    let branchRuns = 0;
+
+    function InnerChild(_props: Record<string, never>, ctx: Context) {
+      ctx.onMount(() => {
+        inner.get();
+      });
+      ctx.defer(() => {
+        inner.get();
+      });
+      return <div class="inner">{inner}</div>;
+    }
+
+    const unmount = mount(
+      container,
+      <div>
+        {() => {
+          branchRuns += 1;
+          return show.get() ? <InnerChild /> : null;
+        }}
+      </div>,
+    );
+
+    expect(branchRuns).toBe(1);
+    show.set(true);
+    expect(branchRuns).toBe(2);
+    const innerEl = container.querySelector(".inner");
+    expect(innerEl).not.toBeNull();
+
+    // Updating `inner` must NOT re-run the outer branch or recreate `.inner`
+    inner.set(1);
+    inner.set(2);
+    expect(branchRuns).toBe(2);
+    expect(container.querySelector(".inner")).toBe(innerEl);
+    expect(innerEl!.textContent).toBe("2");
+
+    unmount();
+    container.remove();
+  });
 });
