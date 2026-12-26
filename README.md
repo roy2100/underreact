@@ -116,4 +116,4 @@ pnpm run verify             # run all checks above
 npx vite examples/desktop-demo
 ```
 
-See [AGENTS.md](./AGENTS.md) for the concise API reference and anti-patterns guide.
+See [VISION.md](./VISION.md) for the project's mission, values, and non-goals, and [AGENTS.md](./AGENTS.md) for the concise API reference and anti-patterns guide.
