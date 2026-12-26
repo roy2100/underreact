@@ -67,6 +67,41 @@ function Counter(_props: Record<string, never>, ctx: Context) {
 mount(document.getElementById("app")!, Counter);
 ```
 
+## Why underreact vs. React
+
+### Framework Footprint & Architecture
+
+| Aspect | React 18 (`react` + `react-dom` + `scheduler`) | `underreact` (`src/*.ts`) |
+| --- | --- | --- |
+| Source / unminified size | ~34,630 lines (~1,150 KB dev bundle) | **2,155 lines** across 9 TS files (56.5 KB, types included) |
+| Production runtime | ~140.3 KB min (~46.1 KB gzip) | **~13–15 KB min (~4–5 KB gzip)** |
+| Component execution | Re-runs component function on every update + Fiber double-buffered VDOM diff | **Runs once** (setup semantics); signals update targeted DOM nodes/attrs directly |
+| Scheduling & reactivity | 31-bit Lanes scheduler + concurrent time-slicing | Push-pull dependency graph (`clean`/`check`/`dirty`) + synchronous `batch()` |
+| Lifecycle & effects | Hook linked lists (call-order rules) + `useEffect` dependency arrays | Explicit tree-scoped `ctx: Context` with cascading `AbortSignal`, `defer()`, `watch()`, `resource()` |
+| Events & lists | SyntheticEvent delegation + Fiber reconciler | Native `addEventListener` + 211-line comment-anchored keyed `<For>` |
+
+Because the entire runtime is 2,155 lines of readable TypeScript with zero hidden compiler transforms, you can vendor, audit, and debug every line in minutes.
+
+### Real-World Benchmark (`GitNap` macOS Desktop App)
+
+Measured on [GitNap](https://github.com/roy2100/gitnap) before (`57feba6`, React 18) vs. after (`9cf5b33`, `underreact`) on the **same Swift MacWebShell + Go core** architecture (3 interleaved cold-start runs on macOS, median reported):
+
+| Metric | React 18 | underreact | Delta |
+| --- | ---: | ---: | ---: |
+| Entry JS (raw / gzip) | 277.6 KB / 82.2 KB | 150.4 KB / 41.5 KB | **-45.8% / -49.5%** |
+| Initial load HTML+JS+CSS (raw / gzip) | 325.7 KB / 90.8 KB | 198.8 KB / 50.2 KB | **-39.0% / -44.8%** |
+| Frontend build time (`pnpm build`) | 3,487 ms | 2,972 ms | **-14.8%** |
+| Cold-start initial render settled | 825.8 ms | 709.3 ms | **-14.1%** |
+| `WebKit.WebContent` physical footprint | 73.0 MB | 70.0 MB | **-3.0 MB (-4.1%)** |
+| Total app physical footprint (5 procs) | 124.5 MB | 122.6 MB | -1.9 MB (-1.5%) |
+| Runtime dependencies (`package.json`) | 5 | 2 | **-60.0%** |
+
+### Honest Trade-offs
+
+- **~15% more verbose app code**: In `GitNap`, pure component TS/TSX grew by ~15% (+1,106 lines excluding thin icon/virtualizer adapters) because reactive boundaries (`{() => ...}`, `ReadonlySignal<T>` props, `ctx.watch`) are explicit rather than implicit re-renders.
+- **Modest idle memory delta in WebView apps**: In a macOS `WKWebView` app, ~90 MB of baseline footprint comes from WebKit itself and ~25 MB from the native shell; React's idle runtime is only a few MB. `underreact`'s runtime advantage shows up more in bundle parse time and avoiding VDOM/Fiber allocations during frequent updates.
+- **Focused scope**: No SSR/hydration, no concurrent time-slicing, and no React component ecosystem. Choose `underreact` when auditability, tiny bundles, explicit resource lifetimes, and zero-magic debugging matter more than ecosystem breadth.
+
 ## Development & Verification
 
 ```bash
