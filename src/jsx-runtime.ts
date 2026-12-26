@@ -8,7 +8,7 @@ import {
 } from "./dom";
 import { type ReadonlySignal } from "./signal";
 
-export const Fragment = FRAGMENT_SYMBOL;
+export const Fragment: typeof FRAGMENT_SYMBOL = FRAGMENT_SYMBOL;
 
 export function jsx(
   type: string | typeof FRAGMENT_SYMBOL | Component<any>,
