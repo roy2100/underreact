@@ -3,9 +3,10 @@
 Go-style, zero-magic, zero-VDOM TSX frontend framework for Wails / Tauri desktop apps and lightweight web tools.
 
 - **Zero runtime dependencies** & **zero custom compiler plugins** (standard TypeScript `jsx: "react-jsx"`, `jsxImportSource: "underreact"`).
-- **Explicit `ctx: Context`** instead of implicit global owners or hooks (`ctx.defer`, `ctx.signal`, `ctx.watch`, `ctx.resource`).
+- **Explicit `ctx: Context`** instead of implicit global owners or hooks (`ctx.defer`, `ctx.onMount`, `ctx.signal`, `ctx.watch`, `ctx.resource`).
 - **Explicit `Signal<T>`** instead of `Proxy` magic (`signal`, `computed`, `batch`, glitch-free Push-Pull dependency tracking).
-- **Source-distributed** directly as TypeScript (`exports` point to `./src/*.ts`); **~4.88 KB** minified + gzipped core.
+- **Complete desktop primitives**: keyed `<For>` (with reactive item signals), `<ErrorBoundary>`, `createRouter()` / `<Router>`, SVG namespace support, and cursor-safe inputs.
+- **Source-distributed** directly as TypeScript (`exports` point to `./src/*.ts`); **~5 KB** minified + gzipped core.
 
 ## Install
 
@@ -16,7 +17,7 @@ Copy `src/` into your project's `src/vendor/underreact/` and configure aliases i
 ### Option B: Install directly from GitHub
 
 ```bash
-pnpm add github:roy2100/underreact#v0.1.0
+pnpm add github:roy2100/underreact#v0.3.0
 ```
 
 Configure `tsconfig.json`:
@@ -70,11 +71,12 @@ mount(document.getElementById("app")!, Counter);
 
 ```bash
 pnpm install
-pnpm run typecheck          # tsc --noEmit
+pnpm run typecheck          # tsc --noEmit (core + desktop demo)
 pnpm test                   # vitest run
-pnpm run check:jsx          # static check for bare .get() in JSX
+pnpm run check:jsx          # AST check for bare .get() in JSX
+pnpm run test:e2e           # Playwright E2E against vite dev
+pnpm run verify             # run all checks above
 npx vite examples/desktop-demo
-node examples/desktop-demo/e2e.mjs
 ```
 
 See [AGENTS.md](./AGENTS.md) for the concise API reference and anti-patterns guide.
