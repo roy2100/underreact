@@ -4,11 +4,11 @@
   --surface-strong: #edf2f6;
   --ink: #0f172a;
   --ink-muted: #475569;
-  --ink-subtle: #64748b;
+  --ink-subtle: #475569;
   --border: #d8e0e8;
   --border-strong: #bcc8d4;
-  --accent: #007d9c;
-  --accent-hover: #00647d;
+  --accent: #006882;
+  --accent-hover: #005368;
   --accent-soft: #e6f4f8;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
@@ -296,6 +296,12 @@ pre {
   margin: 0;
   font-size: 15px;
   color: var(--ink-muted);
+}
+
+.section-head a,
+.tradeoff-note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .panel {

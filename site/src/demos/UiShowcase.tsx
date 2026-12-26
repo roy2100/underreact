@@ -76,6 +76,7 @@ export function UiShowcase(_props: Record<string, never>, _ctx: Context) {
                 }}
                 options={ROUTER_OPTIONS}
                 placeholder="Choose router mode"
+                aria-label="Router mode"
                 class="select-trigger"
                 contentClass="select-content"
                 optionClass="select-item"
