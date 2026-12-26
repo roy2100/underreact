@@ -25,10 +25,10 @@ Build `underreact`, a zero-runtime-dependency, zero-custom-compiler, source-dist
   - `src/signal.ts`: Glitch-free Push-Pull `signal`, `computed`, `batch`, `isSignal`, internal `effect`/`untrack` with automatic unwatched source release (zero memory leaks).
   - `src/context.ts`: Explicit `Context` with `createRootContext`, `derive`, LIFO error-isolated `defer`, `AbortSignal` cascade, `watch`, and race-safe `resource`.
   - `src/dom.ts`, `src/jsx-runtime.ts`, `src/jsx-dev-runtime.ts`, `src/for.ts`, `src/router.ts`, `src/index.ts`: Zero-VDOM lazy-descriptor TSX runtime passing `ctx` explicitly to `(props, ctx)` components, SVG namespace propagation, cursor-safe inputs, Comment-anchored branch switching with prior-branch disposal, keyed `<For>`, and Hash/Memory `<Router>`.
-  - `scripts/check-underreact.ts` (92 lines) and `AGENTS.md` (67 lines).
+  - `scripts/check-underreact.ts` (85 lines, TypeScript Compiler API) and `AGENTS.md` (67 lines).
   - `examples/desktop-demo/` + `e2e.mjs`: UnderNotes desktop app verified in both `vite dev` and `vite build`.
 - **Deviations**:
-  - TypeScript 7.1.2 (`tsgo`) ships without the legacy JS Compiler API (`ts.createSourceFile`), so `scripts/check-underreact.ts` uses a zero-dependency lexical TSX scanner (<100 lines) instead.
+  - None; switched `typescript` devDependency from 7.1.2 (`tsgo`) to `^5.8` so `scripts/check-underreact.ts` uses the standard `ts.createSourceFile` AST API cleanly.
 - **Metrics**:
   - Core runtime bundle (`src/index.ts` + `src/jsx-runtime.ts`): **4.88 KB gzip** (under 5 KB target).
   - Unit & integration tests: 22/22 passing; Playwright E2E against `vite dev`: passing with 0 console/page errors.

@@ -83,6 +83,8 @@ describe("check-underreact static JSX guardrail", () => {
           <div>
             <span>{count}</span>
             <span>{() => count.get() * 2}</span>
+            <span>{cond ? () => count.get() : null}</span>
+            <span>{items.map((x) => x.get())}</span>
             <button onClick={() => console.log(count.get())}>Log</button>
           </div>
         );
