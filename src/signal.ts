@@ -9,6 +9,8 @@ export interface Signal<T> extends ReadonlySignal<T> {
   update(fn: (prev: T) => T): void;
 }
 
+export type MaybeReactive<T> = T | ReadonlySignal<T> | (() => T);
+
 type NodeState = "clean" | "check" | "dirty";
 
 interface SourceNode {
@@ -37,6 +39,16 @@ export function isSignal(value: unknown): value is ReadonlySignal<unknown> {
     typeof value === "object" &&
     (value as { __isSignal?: unknown }).__isSignal === true
   );
+}
+
+export function read<T>(value: MaybeReactive<T>): T {
+  if (isSignal(value)) {
+    return value.get();
+  }
+  if (typeof value === "function") {
+    return (value as () => T)();
+  }
+  return value;
 }
 
 export function untrack<T>(fn: () => T): T {

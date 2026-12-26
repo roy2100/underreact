@@ -6,14 +6,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
-    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
+    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
+    "./x/icon": "./x/icon/lucide.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node examples/desktop-demo/e2e.mjs",
-    "check:jsx": "node scripts/check-underreact.ts src tests examples/desktop-demo/src",
+    "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src",
     "verify": "pnpm run typecheck && pnpm test && pnpm run check:jsx && pnpm run test:e2e"
   },
   "devDependencies": {

@@ -13,11 +13,12 @@
     "jsxImportSource": "underreact",
     "types": ["node"],
     "paths": {
-      "underreact": ["./src/index.ts"],
+      "underreact/x/icon": ["./x/icon/lucide.ts"],
       "underreact/jsx-runtime": ["./src/jsx-runtime.ts"],
-      "underreact/jsx-dev-runtime": ["./src/jsx-dev-runtime.ts"]
+      "underreact/jsx-dev-runtime": ["./src/jsx-dev-runtime.ts"],
+      "underreact": ["./src/index.ts"]
     }
   },
-  "include": ["src", "tests", "scripts"],
+  "include": ["src", "x", "tests", "scripts"],
   "exclude": ["node_modules", "examples"]
 }

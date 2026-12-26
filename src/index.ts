@@ -3,8 +3,10 @@ export {
   computed,
   batch,
   isSignal,
+  read,
   type Signal,
   type ReadonlySignal,
+  type MaybeReactive,
 } from "./signal";
 
 export {

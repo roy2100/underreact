@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { batch, computed, effect, isSignal, signal, untrack } from "../src/signal";
+import { batch, computed, effect, isSignal, read, signal, untrack, type MaybeReactive } from "../src/signal";
 
 describe("signal", () => {
   it("reads, sets, and updates values with Object.is deduplication", () => {
@@ -187,5 +187,26 @@ describe("signal", () => {
     expect(dynamicCalls).toHaveBeenCalledTimes(3);
 
     disposeDyn();
+  });
+
+  it("read() resolves plain values, signals, and thunks reactively", () => {
+    const s = signal(10);
+    const plain: MaybeReactive<number> = 5;
+    const thunk: MaybeReactive<number> = () => s.get() * 2;
+
+    expect(read(plain)).toBe(5);
+    expect(read(s)).toBe(10);
+    expect(read(thunk)).toBe(20);
+
+    const seen: number[] = [];
+    const dispose = effect(() => {
+      seen.push(read(plain) + read(s) + read(thunk));
+    });
+
+    expect(seen).toEqual([35]);
+    s.set(20);
+    expect(seen).toEqual([35, 65]);
+
+    dispose();
   });
 });
