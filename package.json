@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit && tsc -p examples/bun-minimal/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "bun test --preload ./scripts/happy-dom-preload.ts --coverage tests x",
     "test:e2e": "node examples/desktop-demo/e2e.mjs",
     "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src site/src",
     "dev:site": "vite site",

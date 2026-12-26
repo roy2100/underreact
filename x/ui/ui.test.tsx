@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mount, signal } from "underreact";
-import { lockBodyScroll } from "underreact/x/ui/portal";
+import { lockBodyScroll, Portal } from "underreact/x/ui/portal";
 import { AlertDialog, createConfirm, Dialog } from "underreact/x/ui/dialog";
 import { Tabs } from "underreact/x/ui/tabs";
 import { Select } from "underreact/x/ui/select";
@@ -23,6 +23,47 @@ describe("x/ui/portal", () => {
     unlock1();
     expect(document.body.style.overflow).toBe("auto");
     document.body.style.overflow = "";
+  });
+
+  it("mounts <Portal> into a custom container, supports render-fn children, and cleans up on close", () => {
+    const appHost = document.createElement("div");
+    const customContainer = document.createElement("div");
+    document.body.appendChild(appHost);
+    document.body.appendChild(customContainer);
+
+    const open = signal(false);
+    let disposed = 0;
+
+    const unmount = mount(
+      appHost,
+      <Portal
+        open={open}
+        container={customContainer}
+        onEscape={() => open.set(false)}
+      >
+        {(portalCtx) => {
+          portalCtx.defer(() => {
+            disposed += 1;
+          });
+          return <div class="portal-body">Inside Custom</div>;
+        }}
+      </Portal>,
+    );
+
+    expect(customContainer.querySelector(".portal-body")).toBeNull();
+
+    open.set(true);
+    expect(customContainer.querySelector(".portal-body")?.textContent).toBe("Inside Custom");
+
+    // Escape closes via onEscape and disposes portalCtx
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(open.get()).toBe(false);
+    expect(customContainer.querySelector(".portal-body")).toBeNull();
+    expect(disposed).toBe(1);
+
+    unmount();
+    appHost.remove();
+    customContainer.remove();
   });
 });
 
@@ -144,6 +185,62 @@ describe("x/ui/tabs", () => {
     unmount();
     container.remove();
   });
+
+  it("supports vertical orientation, non-looping edges, End key, and click selection", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const active = signal<"one" | "two" | "three">("one");
+
+    const unmount = mount(
+      container,
+      <Tabs
+        value={active}
+        onValueChange={(v) => active.set(v)}
+        orientation="vertical"
+        loop={false}
+        options={[
+          { value: "one", label: "One" },
+          { value: "two", label: "Two", disabled: true },
+          { value: "three", label: "Three" },
+        ]}
+      />,
+    );
+
+    const tablist = container.querySelector<HTMLElement>('[role="tablist"]')!;
+    const tabs = container.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    expect(tablist.getAttribute("aria-orientation")).toBe("vertical");
+
+    // ArrowUp at first item does not wrap when loop=false
+    tabs[0].focus();
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(active.get()).toBe("one");
+
+    // End jumps to last enabled tab
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(active.get()).toBe("three");
+    expect(document.activeElement).toBe(tabs[2]);
+
+    // ArrowDown at last item does not wrap when loop=false
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(active.get()).toBe("three");
+
+    // ArrowUp skips disabled "two" back to "one"
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(active.get()).toBe("one");
+
+    // Unhandled key is ignored
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "KeyA", bubbles: true }));
+    expect(active.get()).toBe("one");
+
+    // Clicking disabled tab does nothing; clicking enabled tab updates value
+    tabs[1].click();
+    expect(active.get()).toBe("one");
+    tabs[2].click();
+    expect(active.get()).toBe("three");
+
+    unmount();
+    container.remove();
+  });
 });
 
 describe("x/ui/select", () => {
@@ -191,5 +288,82 @@ describe("x/ui/select", () => {
 
     unmount();
     container.remove();
+  });
+
+  it("handles click toggle, outside click, mouse selection, Home/End/ArrowUp, slots, disabled, and offscreen scroll", () => {
+    const container = document.createElement("div");
+    const outside = document.createElement("div");
+    document.body.appendChild(container);
+    document.body.appendChild(outside);
+    const val = signal<string>("a");
+    const disabled = signal(false);
+
+    const unmount = mount(
+      container,
+      <Select
+        value={val}
+        onValueChange={(v) => val.set(v)}
+        disabled={disabled}
+        renderIcon={() => <span class="sel-icon">v</span>}
+        renderIndicator={() => <span class="sel-check">*</span>}
+        options={[
+          { value: "a", label: "Alpha" },
+          { value: "b", label: "Beta", disabled: true },
+          { value: "c", label: "Gamma" },
+        ]}
+      />,
+    );
+
+    const trigger = container.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    expect(trigger.querySelector(".sel-icon")?.textContent).toBe("v");
+
+    // Click opens menu and renders indicator on checked option
+    trigger.click();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    let options = document.querySelectorAll<HTMLElement>('[role="option"]');
+    expect(options[0].querySelector(".sel-check")?.textContent).toBe("*");
+
+    // End / Home / ArrowUp navigation
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(options[2].getAttribute("data-highlighted")).toBe("");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    expect(options[0].getAttribute("data-highlighted")).toBe("");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(options[2].getAttribute("data-highlighted")).toBe("");
+
+    // Mouse enter highlights enabled item; mousedown on disabled item does nothing
+    options[0].dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+    expect(options[0].getAttribute("data-highlighted")).toBe("");
+    options[1].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(val.get()).toBe("a");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    // Outside mousedown closes menu
+    outside.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    // Reopen and select via mousedown
+    trigger.click();
+    options = document.querySelectorAll<HTMLElement>('[role="option"]');
+    options[2].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(val.get()).toBe("c");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    // Reopen, simulate trigger scrolling out of viewport -> closes menu
+    trigger.click();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    trigger.getBoundingClientRect = () =>
+      ({ top: -100, bottom: -60, left: 0, right: 100, width: 100, height: 40, x: 0, y: -100, toJSON: () => ({}) }) as DOMRect;
+    window.dispatchEvent(new Event("scroll"));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    // Disabled trigger ignores click
+    disabled.set(true);
+    trigger.click();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    unmount();
+    container.remove();
+    outside.remove();
   });
 });
