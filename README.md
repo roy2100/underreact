@@ -17,7 +17,7 @@ Copy `src/` into your project's `src/vendor/underreact/` and configure aliases i
 ### Option B: Install directly from GitHub
 
 ```bash
-pnpm add github:roy2100/underreact#v0.3.1
+pnpm add github:roy2100/underreact#v0.3.2
 ```
 
 Configure `tsconfig.json`:
