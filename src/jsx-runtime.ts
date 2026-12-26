@@ -168,6 +168,13 @@ export interface HTMLImageAttributes extends DOMAttributes<HTMLImageElement> {
   width?: Reactive<number | string | undefined>;
   height?: Reactive<number | string | undefined>;
   loading?: Reactive<"eager" | "lazy" | undefined>;
+  onLoad?: (e: Event) => void;
+  onError?: (e: Event) => void;
+}
+
+export interface HTMLTableCellAttributes extends DOMAttributes<HTMLTableCellElement> {
+  colspan?: Reactive<number | string | undefined>;
+  rowspan?: Reactive<number | string | undefined>;
 }
 
 export interface SVGAttributes<T extends SVGElement = SVGElement> extends DOMAttributes<T> {
@@ -235,8 +242,8 @@ export namespace JSX {
     thead: DOMAttributes<HTMLTableSectionElement>;
     tbody: DOMAttributes<HTMLTableSectionElement>;
     tr: DOMAttributes<HTMLTableRowElement>;
-    th: DOMAttributes<HTMLTableCellElement>;
-    td: DOMAttributes<HTMLTableCellElement>;
+    th: HTMLTableCellAttributes;
+    td: HTMLTableCellAttributes;
     a: HTMLAnchorAttributes;
     button: HTMLButtonAttributes;
     input: HTMLInputAttributes;
