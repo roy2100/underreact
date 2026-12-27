@@ -325,13 +325,40 @@ function bindProps(
       }
       continue;
     }
-    if (key.startsWith("on") && key.length > 2 && typeof rawValue === "function") {
+    const isEventProp =
+      key.length > 2 &&
+      key.startsWith("on") &&
+      key.charCodeAt(2) >= 65 &&
+      key.charCodeAt(2) <= 90;
+    if (isEventProp) {
       const eventName = key.slice(2).toLowerCase();
-      const listener = rawValue as EventListener;
-      el.addEventListener(eventName, listener);
-      ctx.defer(() => {
-        el.removeEventListener(eventName, listener);
-      });
+      if (typeof rawValue === "function") {
+        const listener = rawValue as EventListener;
+        el.addEventListener(eventName, listener);
+        ctx.defer(() => {
+          el.removeEventListener(eventName, listener);
+        });
+      } else if (isSignal(rawValue)) {
+        let activeListener: EventListener | null = null;
+        const dispose = effect(() => {
+          const next = rawValue.get();
+          if (activeListener !== null) {
+            el.removeEventListener(eventName, activeListener);
+            activeListener = null;
+          }
+          if (typeof next === "function") {
+            activeListener = next as EventListener;
+            el.addEventListener(eventName, activeListener);
+          }
+        }, getOnError());
+        ctx.defer(() => {
+          dispose();
+          if (activeListener !== null) {
+            el.removeEventListener(eventName, activeListener);
+            activeListener = null;
+          }
+        });
+      }
       continue;
     }
 
@@ -614,8 +641,9 @@ function materializeReactive(
 export function mount(
   container: Element,
   root: Component<Record<string, never>> | Exclude<ChildValue, () => ChildValue>,
+  parentCtx?: Context,
 ): () => void {
-  const rootCtx = createRootContext();
+  const rootCtx = parentCtx ? parentCtx.derive() : createRootContext();
   const isSvg = container.namespaceURI === SVG_NS;
   let nodes: Node[] = [];
 

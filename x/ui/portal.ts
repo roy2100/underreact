@@ -124,8 +124,11 @@ export function bindPortal(
       };
 
       try {
-        unmountPortal = mount(host, (_props, portalCtx) =>
-          jsx(Fragment, { children: render(portalCtx) }),
+        unmountPortal = mount(
+          host,
+          (_props, portalCtx) =>
+            jsx(Fragment, { children: render(portalCtx) }),
+          ctx,
         );
       } catch (err) {
         cleanup();

@@ -184,6 +184,21 @@ export function Select<V extends string>(
         positionMenu();
       });
 
+      portalCtx.watch(
+        () => read(props.options),
+        (opts) => {
+          const curIdx = highlighted.peek();
+          if (curIdx < 0 || curIdx >= opts.length || opts[curIdx]?.disabled) {
+            const cur = read(props.value) ?? "";
+            const selectedIdx = opts.findIndex((o) => o.value === cur && !o.disabled);
+            highlighted.set(
+              selectedIdx >= 0 ? selectedIdx : opts.findIndex((o) => !o.disabled),
+            );
+          }
+          positionMenu();
+        },
+      );
+
       return jsx("div", {
         ref: (el: Element) => {
           menuEl = el as HTMLDivElement;
@@ -201,14 +216,13 @@ export function Select<V extends string>(
         },
         children: () => {
           const opts = read(props.options);
-          const cur = read(props.value) ?? "";
-          return opts.map((opt, idx) => {
-            const checked = opt.value === cur;
-            return jsx("div", {
+          return opts.map((opt, idx) =>
+            jsx("div", {
               role: "option",
-              "aria-selected": checked,
+              "aria-selected": () => (read(props.value) ?? "") === opt.value,
               "aria-disabled": opt.disabled ? "true" : undefined,
-              "data-state": checked ? "checked" : "unchecked",
+              "data-state": () =>
+                (read(props.value) ?? "") === opt.value ? "checked" : "unchecked",
               "data-disabled": opt.disabled ? "" : undefined,
               "data-highlighted": () =>
                 highlighted.get() === idx ? "" : undefined,
@@ -222,12 +236,15 @@ export function Select<V extends string>(
               },
               children: [
                 jsx("span", { children: opt.label }),
-                checked && props.renderIndicator
-                  ? props.renderIndicator()
+                props.renderIndicator
+                  ? () =>
+                      (read(props.value) ?? "") === opt.value
+                        ? props.renderIndicator!()
+                        : null
                   : null,
               ],
-            });
-          });
+            }),
+          );
         },
       });
     },

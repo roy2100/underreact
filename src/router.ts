@@ -100,14 +100,14 @@ export function createRouter(options?: {
   initialPath?: string;
 }): RouterInstance {
   let activeMode: RouterMode = options?.mode ?? "hash";
-  const initial =
-    options?.initialPath !== undefined
-      ? normalizePath(options.initialPath)
-      : activeMode === "hash"
-        ? readHashPath()
-        : activeMode === "history"
-          ? readHistoryPath()
-          : "/";
+  const hasInitialPath = options?.initialPath !== undefined;
+  const initial = hasInitialPath
+    ? normalizePath(options!.initialPath!)
+    : activeMode === "hash"
+      ? readHashPath()
+      : activeMode === "history"
+        ? readHistoryPath()
+        : "/";
 
   const routeSignal = signal<string>(initial);
   const pathname = computed(() => extractPathname(routeSignal.get()));
@@ -149,14 +149,18 @@ export function createRouter(options?: {
     activeMode = mode;
 
     if (mode === "hash" && typeof window !== "undefined") {
-      routeSignal.set(readHashPath());
+      if (!hasInitialPath) {
+        routeSignal.set(readHashPath());
+      }
       const onHashChange = () => {
         routeSignal.set(readHashPath());
       };
       window.addEventListener("hashchange", onHashChange);
       ctx.defer(() => window.removeEventListener("hashchange", onHashChange));
     } else if (mode === "history" && typeof window !== "undefined") {
-      routeSignal.set(readHistoryPath());
+      if (!hasInitialPath) {
+        routeSignal.set(readHistoryPath());
+      }
       const onPopState = () => {
         routeSignal.set(readHistoryPath());
       };

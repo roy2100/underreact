@@ -4,10 +4,14 @@ import {
   For,
   batch,
   computed,
+  createRouter,
   mount,
   signal,
   type Context,
 } from "../src/index";
+import { createContextKey, inject, provide } from "../x/context";
+import { Dialog } from "../x/ui/dialog";
+import { Select, type SelectOption } from "../x/ui/select";
 
 interface FuzzRow {
   id: number;
@@ -600,5 +604,152 @@ describe("invariants, fuzzing, and DOM edge cases", () => {
     }
 
     unmount();
+  });
+
+  it("preserves ctx.parent across Portal/Dialog for x/context inject() and outer ErrorBoundary", () => {
+    const ThemeKey = createContextKey<string>("theme");
+    const container = document.createElement("div");
+    const open = signal(true);
+    const explode = signal(false);
+
+    const DialogBody = (_props: Record<string, never>, ctx: Context) => {
+      const theme = inject(ctx, ThemeKey);
+      return (
+        <div class="portal-body">
+          {() => {
+            if (explode.get()) throw new Error("portal-update-boom");
+            return `theme:${theme}`;
+          }}
+        </div>
+      );
+    };
+
+    const App = (_props: Record<string, never>, ctx: Context) => {
+      provide(ctx, ThemeKey, "dark");
+      return (
+        <ErrorBoundary fallback={(err) => <span class="outer-fb">{err.message}</span>}>
+          <Dialog open={open} onClose={() => open.set(false)} aria-label="Ctx Dialog">
+            <DialogBody />
+          </Dialog>
+        </ErrorBoundary>
+      );
+    };
+
+    const unmount = mount(container, App);
+    expect(document.body.querySelector(".portal-body")?.textContent).toBe("theme:dark");
+
+    // Update-time error inside Portal must bubble through ctx.parent to outer ErrorBoundary.
+    explode.set(true);
+    expect(container.querySelector(".outer-fb")?.textContent).toBe("portal-update-boom");
+
+    unmount();
+  });
+
+  it("distinguishes camelCase on* event handlers from non-event attrs and supports Signal event handlers", () => {
+    const container = document.createElement("div");
+    const onlineState = signal("yes");
+    const clicks: string[] = [];
+    const handlerSig = signal<() => void>(() => clicks.push("first"));
+
+    const unmount = mount(container, () => (
+      <div
+        class="evt-target"
+        {...({
+          online: () => onlineState.get(),
+          onClick: handlerSig,
+        } as Record<string, unknown>)}
+      />
+    ));
+
+    const el = container.querySelector(".evt-target") as HTMLDivElement;
+    // Lowercase `online` thunk must bind as a reactive attribute, not addEventListener("line").
+    expect(el.getAttribute("online")).toBe("yes");
+    onlineState.set("no");
+    expect(el.getAttribute("online")).toBe("no");
+
+    // Signal `onClick` must bind dynamically and never stringify the function into an HTML attribute.
+    expect(el.getAttribute("onClick")).toBeNull();
+    expect(el.getAttribute("onclick")).toBeNull();
+    el.click();
+    expect(clicks).toEqual(["first"]);
+
+    handlerSig.set(() => clicks.push("second"));
+    el.click();
+    expect(clicks).toEqual(["first", "second"]);
+
+    unmount();
+  });
+
+  it("preserves explicit initialPath on createRouter() in hash and history modes", () => {
+    const container = document.createElement("div");
+    window.history.replaceState(null, "", "/");
+
+    const hashRouter = createRouter({ mode: "hash", initialPath: "/settings" });
+    const unmountHash = mount(container, () => (
+      <hashRouter.Router
+        routes={[
+          { path: "/", component: () => <span>home</span> },
+          { path: "/settings", component: () => <span>settings</span> },
+        ]}
+      />
+    ));
+    expect(container.textContent).toBe("settings");
+    expect(hashRouter.pathname.get()).toBe("/settings");
+    unmountHash();
+
+    const historyRouter = createRouter({ mode: "history", initialPath: "/profile" });
+    const unmountHistory = mount(container, () => (
+      <historyRouter.Router
+        routes={[
+          { path: "/", component: () => <span>home</span> },
+          { path: "/profile", component: () => <span>profile</span> },
+        ]}
+      />
+    ));
+    expect(container.textContent).toBe("profile");
+    expect(historyRouter.pathname.get()).toBe("/profile");
+    unmountHistory();
+  });
+
+  it("keeps Select option DOM nodes intact on value change and clamps highlight when options shrink while open", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const value = signal("a");
+    const options = signal<SelectOption<string>[]>([
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+      { value: "c", label: "Gamma" },
+    ]);
+
+    const unmount = mount(container, () => (
+      <Select
+        value={value}
+        onValueChange={(v) => value.set(v)}
+        options={options}
+        aria-label="Dynamic Select"
+      />
+    ));
+
+    const trigger = container.querySelector('button[aria-label="Dynamic Select"]') as HTMLButtonElement;
+    trigger.click();
+
+    const initialOptions = Array.from(document.body.querySelectorAll('[role="option"]'));
+    expect(initialOptions.length).toBe(3);
+
+    // Changing value while open must update aria-selected in place without recreating option DOM nodes.
+    value.set("c");
+    const afterValueOptions = Array.from(document.body.querySelectorAll('[role="option"]'));
+    expect(afterValueOptions[0]).toBe(initialOptions[0]);
+    expect(afterValueOptions[2]).toBe(initialOptions[2]);
+    expect(afterValueOptions[2].getAttribute("aria-selected")).toBe("true");
+
+    // Move highlight to index 2 ("c"), then shrink options to 1 item; Enter must select the clamped valid option.
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    options.set([{ value: "x", label: "Only X" }]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(value.get()).toBe("x");
+
+    unmount();
+    container.remove();
   });
 });
