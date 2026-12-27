@@ -67,6 +67,7 @@ export function M10_routerMode() {
   } catch (err) {
     check((err as Error).message === "fail", "Unexpected mount failure");
   }
+  check(r.currentRoute.peek() === "/local", "Failed mount replaced the memory route");
   r.navigate("/still-local");
   check(location.pathname === "/", "Failed history override leaked");
 }

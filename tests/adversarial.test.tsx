@@ -175,3 +175,25 @@ it("M16 settles a confirmation even if a close observer throws", async () => {
   expect(() => controller.resolve(true)).toThrow("close");
   expect(await Promise.race([pending, Promise.resolve("pending")])).toBe(true);
 });
+
+it("H03 permits a computed to stabilize on the last allowed run", () => {
+  const { ctx } = renderHook(() => {});
+  const s = signal(0);
+  ctx.watch(() => Math.min(s.get(), 100), n => s.set(n + 1));
+  s.set(1);
+  expect(s.peek()).toBe(101);
+});
+
+it("H05 keeps the newest request when an abort listener reloads", () => {
+  const { ctx } = renderHook(() => {});
+  const requests: AbortSignal[] = [];
+  const res: Resource<number> = ctx.resource(null, (_, abort) => {
+    requests.push(abort);
+    if (requests.length === 1) abort.addEventListener("abort", () => res.reload());
+    return new Promise<number>(() => {});
+  });
+  res.reload();
+  expect(requests).toHaveLength(2);
+  ctx.dispose();
+  expect(requests.every(r => r.aborted)).toBe(true);
+});

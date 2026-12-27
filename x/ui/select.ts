@@ -47,6 +47,9 @@ function findNextEnabled<V extends string>(
   return -1;
 }
 
+// Keyboard navigation between triggers does not fire an outside mousedown.
+const activeMenus = new WeakMap<Document, () => void>();
+
 export function Select<V extends string>(
   props: SelectProps<V>,
   ctx: Context,
@@ -62,6 +65,7 @@ export function Select<V extends string>(
   };
 
   const selectIndex = (idx: number) => {
+    if (!open.peek() || read(props.disabled)) return;
     const opts = read(props.options);
     if (idx < 0 || idx >= opts.length) return;
     const opt = opts[idx];
@@ -117,6 +121,16 @@ export function Select<V extends string>(
     ctx,
     open,
     (portalCtx) => {
+      const previous = activeMenus.get(document);
+      activeMenus.set(document, close);
+      portalCtx.defer(() => {
+        if (activeMenus.get(document) === close) activeMenus.delete(document);
+      });
+      previous?.();
+      portalCtx.watch(() => !!read(props.disabled), disabled => {
+        if (disabled) close();
+      }, { immediate: true });
+
       const onDocDown = (e: MouseEvent) => {
         const target = e.target as Node | null;
         if (triggerEl?.contains(target) || menuEl?.contains(target)) return;
@@ -124,6 +138,7 @@ export function Select<V extends string>(
       };
 
       const onKeyDown = (e: KeyboardEvent) => {
+        if (activeMenus.get(document) !== close || !open.peek()) return;
         const opts = read(props.options);
         if (e.key === "ArrowDown") {
           e.preventDefault();
