@@ -67,6 +67,8 @@ export interface DOMAttributes<T extends Element = Element> {
   className?: Reactive<string | false | null | undefined>;
   style?: Reactive<StyleValue | false | null | undefined>;
   id?: Reactive<string | undefined>;
+  lang?: Reactive<string | undefined>;
+  dateTime?: Reactive<string | undefined>;
   title?: Reactive<string | undefined>;
   role?: Reactive<string | undefined>;
   tabIndex?: Reactive<number | string | undefined>;
@@ -104,6 +106,8 @@ export interface DOMAttributes<T extends Element = Element> {
   onKeyDown?: EventHandler<T, KeyboardEvent>;
   onKeyUp?: EventHandler<T, KeyboardEvent>;
   onKeyPress?: EventHandler<T, KeyboardEvent>;
+  onCompositionStart?: EventHandler<T, CompositionEvent>;
+  onCompositionEnd?: EventHandler<T, CompositionEvent>;
   onCopy?: EventHandler<T, ClipboardEvent>;
   onCut?: EventHandler<T, ClipboardEvent>;
   onPaste?: EventHandler<T, ClipboardEvent>;
@@ -137,6 +141,7 @@ export interface HTMLInputAttributes extends DOMAttributes<HTMLInputElement> {
   step?: Reactive<string | number | undefined>;
   autocomplete?: Reactive<string | undefined>;
   autocapitalize?: Reactive<string | undefined>;
+  enterKeyHint?: Reactive<string | undefined>;
   autocorrect?: Reactive<string | undefined>;
   spellcheck?: Reactive<boolean | "true" | "false" | undefined>;
   autofocus?: Reactive<boolean | undefined>;
