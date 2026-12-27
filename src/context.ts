@@ -46,9 +46,9 @@ function runSafely(fn: () => void, label: string): void {
 class ContextImpl implements Context {
   private controller?: AbortController;
   readonly parent: ContextImpl | null;
-  private readonly children = new Set<ContextImpl>();
-  private readonly defers: Array<() => void> = [];
-  private readonly mountCallbacks: Array<() => void> = [];
+  private children: Set<ContextImpl> | null = null;
+  private defers: Array<() => void> | null = null;
+  private mountCallbacks: Array<() => void> | null = null;
   private errorHandler: ErrorHandler | null = null;
   private mounted = false;
   private disposed = false;
@@ -59,6 +59,9 @@ class ContextImpl implements Context {
       if (parent.disposed) {
         this.disposed = true;
       } else {
+        if (parent.children === null) {
+          parent.children = new Set();
+        }
         parent.children.add(this);
       }
     }
@@ -79,7 +82,11 @@ class ContextImpl implements Context {
       runSafely(fn, "error in deferred cleanup on disposed context");
       return;
     }
-    this.defers.push(fn);
+    if (this.defers === null) {
+      this.defers = [fn];
+    } else {
+      this.defers.push(fn);
+    }
   }
 
   onMount(fn: () => void): void {
@@ -97,7 +104,11 @@ class ContextImpl implements Context {
       }
       return;
     }
-    this.mountCallbacks.push(fn);
+    if (this.mountCallbacks === null) {
+      this.mountCallbacks = [fn];
+    } else {
+      this.mountCallbacks.push(fn);
+    }
   }
 
   /** @internal Registers an error boundary handler on this context. */
@@ -123,22 +134,30 @@ class ContextImpl implements Context {
       return;
     }
     this.mounted = true;
+    const fns = this.mountCallbacks;
+    this.mountCallbacks = null;
+    if (fns === null && this.children === null) {
+      return;
+    }
     untrack(() => {
-      const fns = this.mountCallbacks.splice(0, this.mountCallbacks.length);
-      for (let i = 0; i < fns.length; i += 1) {
-        if (this.disposed) {
-          return;
-        }
-        try {
-          fns[i]();
-        } catch (err) {
-          if (!this._handleError(err)) {
-            console.error("[underreact] error in ctx.onMount callback:", err);
+      if (fns !== null) {
+        for (let i = 0; i < fns.length; i += 1) {
+          if (this.disposed) {
+            return;
+          }
+          try {
+            fns[i]();
+          } catch (err) {
+            if (!this._handleError(err)) {
+              console.error("[underreact] error in ctx.onMount callback:", err);
+            }
           }
         }
       }
-      for (const child of Array.from(this.children)) {
-        child._flushMounts();
+      if (this.children !== null && this.children.size > 0) {
+        for (const child of Array.from(this.children)) {
+          child._flushMounts();
+        }
       }
     });
   }
@@ -154,27 +173,32 @@ class ContextImpl implements Context {
     this.disposed = true;
 
     if (this.parent !== null) {
-      this.parent.children.delete(this);
+      this.parent.children?.delete(this);
     }
 
     this.controller?.abort();
 
     // Cascade dispose to children in LIFO order of creation.
-    const childrenSnapshot = Array.from(this.children);
-    this.children.clear();
-    for (let i = childrenSnapshot.length - 1; i >= 0; i -= 1) {
-      childrenSnapshot[i].dispose();
+    if (this.children !== null) {
+      const childrenSnapshot = Array.from(this.children);
+      this.children = null;
+      for (let i = childrenSnapshot.length - 1; i >= 0; i -= 1) {
+        childrenSnapshot[i].dispose();
+      }
     }
 
     // Run registered defer callbacks in LIFO order, isolating errors and tracking.
-    this.mountCallbacks.length = 0;
+    this.mountCallbacks = null;
     this.errorHandler = null;
-    untrack(() => {
-      const defersSnapshot = this.defers.splice(0, this.defers.length);
-      for (let i = defersSnapshot.length - 1; i >= 0; i -= 1) {
-        runSafely(defersSnapshot[i], "error in ctx.defer callback");
-      }
-    });
+    if (this.defers !== null) {
+      const defersSnapshot = this.defers;
+      this.defers = null;
+      untrack(() => {
+        for (let i = defersSnapshot.length - 1; i >= 0; i -= 1) {
+          runSafely(defersSnapshot[i], "error in ctx.defer callback");
+        }
+      });
+    }
   }
 
   watch<T>(

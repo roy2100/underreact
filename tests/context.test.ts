@@ -47,6 +47,15 @@ describe("context", () => {
     expect(ctx.signal).toBe(signal);
   });
 
+  it("returns a stable aborted signal when derived from a disposed parent", () => {
+    const parent = createRootContext();
+    parent.dispose();
+    const child = parent.derive();
+    const signal = child.signal;
+    expect(signal.aborted).toBe(true);
+    expect(child.signal).toBe(signal);
+  });
+
   it("isolates errors thrown in defer callbacks so remaining defers still execute", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const ctx = createRootContext();
