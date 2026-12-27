@@ -22,7 +22,8 @@
     "test:watch": "vitest",
     "test:coverage": "bun test --preload ./scripts/happy-dom-preload.ts --coverage tests x",
     "test:e2e": "node examples/desktop-demo/e2e.mjs",
-    "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src site/src",
+    "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src examples/mini-airtable site/src",
+    "dev:airtable": "vite examples/mini-airtable",
     "dev:site": "vite site",
     "build:site": "vite build site",
     "verify": "pnpm run typecheck && pnpm test && pnpm run check:jsx && pnpm run test:e2e"

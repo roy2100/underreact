@@ -1,0 +1,39 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f7fa; color: #223249; font: 14px system-ui; font-variant-numeric: tabular-nums }
+main { max-width: 1200px; height: 100dvh; padding: 0 3vw; margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+header, footer, nav, header div, article div { display: flex; align-items: center; gap: 6px }
+header, footer { justify-content: space-between; flex-wrap: wrap; padding: 18px 0; gap: 12px }
+h1 { font-size: 21px; letter-spacing: -.6px; margin: 0 }
+button, input, select { font: inherit; color: inherit; background: white; border: 0; padding: 8px 10px }
+button, select { cursor: pointer; border-radius: 7px }
+button { border: 1px solid #dce2eb; font-weight: 500 }
+button:disabled { color: #8994a6; cursor: default }
+button:hover:enabled { border-color: #4567be }
+button[aria-pressed=true] { background: #294fb5; color: white }
+.scroll, section { overflow: auto; border: 1px solid #dce2eb; border-radius: 10px; background: white }
+table { table-layout: fixed; width: 100%; min-width: 660px; border-spacing: 0; text-align: left }
+th, td { border-bottom: 1px solid #e7ebf1; padding: 0 12px; height: 40px }
+th, h2 { position: sticky; top: 0; background: #edf1f7; z-index: 1; font-size: 13px }
+th:first-child, td:first-child, footer span, small { color: #67748b; font-size: 13px }
+th:first-child { width: 54px }
+th:nth-child(3) { width: 116px }
+th:nth-child(2) { width: 38% }
+th:nth-child(n+4), td:last-child, input[type=number] { text-align: right }
+th:nth-child(4), th:nth-child(5) { padding-right: 24px }
+td:has(input) { padding: 0 }
+input { width: 100%; background: transparent; padding: 10px 12px }
+input:focus { outline: 2px solid #4567be; outline-offset: -2px }
+tr:hover { background: #f8faff }
+[data-status=Todo] { --bg: #edf1f7; --ink: #435573 }
+[data-status=Doing] { --bg: #fff1d5; --ink: #93520c }
+[data-status=Done] { --bg: #dcf6ed; --ink: #08664e }
+select, h2 { background: var(--bg); color: var(--ink) }
+select { padding: 4px 8px; width: 90px; font-size: 13px }
+.board { display: grid; grid-template-columns: repeat(3, minmax(210px, 1fr)); gap: 14px; overflow: auto; grid-template-rows: 100% }
+h2 { margin: 0; padding: 12px 16px }
+small { margin-left: 6px }
+article { margin: 12px; border: 1px solid #dce2eb; padding: 14px; border-radius: 8px; overflow-wrap: anywhere }
+article div { margin-top: 10px }
+article span { margin-right: auto }
+article button { padding: 3px 8px; font-size: 16px }
+footer strong { color: #294fb5; font-size: 16px }
