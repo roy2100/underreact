@@ -118,6 +118,8 @@ pnpm run verify             # run all checks above
 npx vite examples/desktop-demo
 ```
 
+The [adversarial runtime audit](./docs/adversarial-runtime-audit.md) documents 24 fixed defects, with reproduction steps and links to the Vitest and Playwright regressions.
+
 ### Zero-Dependency Bun Example
 
 Want zero `node_modules` for dev, typecheck, test, and production builds? See [examples/bun-minimal](./examples/bun-minimal):
