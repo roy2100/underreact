@@ -118,11 +118,153 @@ async function main() {
     await page.waitForSelector('[data-testid="notes-list"]');
     assert.equal(page.url().endsWith("#/notes"), true);
 
-    // 8. Zero console or page errors
+    // 8. Real Chromium DOM verification for runtime hardening (B05, B08, B09, B10, B11)
+    const repoRoot = path.resolve(demoRoot, "../..");
+    const hardening = await page.evaluate(
+      async ({ urPath, jsxPath, portalPath }) => {
+        const ur = await import(urPath);
+        const { jsx, jsxs, Fragment } = await import(jsxPath);
+        const { Portal } = await import(portalPath);
+
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+
+      // B05: Fragment sibling ref mutating signal during mount
+      const hidden = ur.signal(false);
+      const u1 = ur.mount(
+        host,
+        jsxs(Fragment, {
+          children: [
+            () => (hidden.get() ? null : "old"),
+            jsx("i", { ref: () => hidden.set(true) }),
+          ],
+        }),
+      );
+      const b05Initial = host.textContent;
+      hidden.set(false);
+      const b05Restored = host.textContent;
+      u1();
+
+      // B10: Controlled <select value={sig}> with dynamic <For> options
+      const selected = ur.signal("a");
+      const options = ur.signal([]);
+      const u2 = ur.mount(
+        host,
+        jsx("select", {
+          value: selected,
+          children: jsx(ur.For, {
+            each: options,
+            key: (x) => x,
+            children: (x) => jsx("option", { value: x, children: x }),
+          }),
+        }),
+      );
+      const selectEl = host.querySelector("select");
+      options.set(["a", "b", "c"]);
+      const b10Value = selectEl.value;
+      u2();
+
+      // B11: <For> inside <svg><foreignObject> creates XHTML nodes on update
+      const rows = ur.signal([1]);
+      const u3 = ur.mount(
+        host,
+        jsx("svg", {
+          children: jsx("foreignObject", {
+            children: jsx(ur.For, {
+              each: rows,
+              key: (x) => x,
+              children: (item) => jsx("div", { class: "fo-e2e", children: item }),
+            }),
+          }),
+        }),
+      );
+      rows.set([1, 2]);
+      const foDivs = Array.from(host.querySelectorAll(".fo-e2e"));
+      const b11Namespaces = foDivs.map((el) => el.namespaceURI);
+      u3();
+
+      // B08: Portal mount failure rolls back scroll lock, escape handler, and host
+      let escaped = 0;
+      const u4 = ur.mount(
+        host,
+        jsx(ur.ErrorBoundary, {
+          fallback: () => "portal-caught",
+          children: jsx(Portal, {
+            open: true,
+            lockScroll: true,
+            onEscape: () => {
+              escaped += 1;
+            },
+            children: () => {
+              throw new Error("portal-e2e-boom");
+            },
+          }),
+        }),
+      );
+      const b08Text = host.textContent;
+      const b08Overflow = document.body.style.overflow;
+      const b08PortalHosts = document.querySelectorAll("[data-underreact-portal]").length;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const b08Escaped = escaped;
+      u4();
+
+      // B09: Nested ErrorBoundary forwards update-time fallback error to outer boundary
+      const broken = ur.signal(false);
+      const u5 = ur.mount(
+        host,
+        jsx(ur.ErrorBoundary, {
+          fallback: (err) => `outer:${err.message}`,
+          children: jsx(ur.ErrorBoundary, {
+            fallback: () => {
+              throw new Error("inner-fb");
+            },
+            children: () => {
+              if (broken.get()) throw new Error("inner");
+              return "ok";
+            },
+          }),
+        }),
+      );
+      broken.set(true);
+      const b09Text = host.textContent;
+      u5();
+
+      host.remove();
+      return {
+        b05Initial,
+        b05Restored,
+        b10Value,
+        b11Namespaces,
+        b08Text,
+        b08Overflow,
+        b08PortalHosts,
+        b08Escaped,
+        b09Text,
+      };
+    }, {
+      urPath: `/@fs${path.join(repoRoot, "src/index.ts")}`,
+      jsxPath: `/@fs${path.join(repoRoot, "src/jsx-runtime.ts")}`,
+      portalPath: `/@fs${path.join(repoRoot, "x/ui/portal.ts")}`,
+    });
+
+    assert.equal(hardening.b05Initial, "");
+    assert.equal(hardening.b05Restored, "old");
+    assert.equal(hardening.b10Value, "a");
+    assert.deepEqual(hardening.b11Namespaces, [
+      "http://www.w3.org/1999/xhtml",
+      "http://www.w3.org/1999/xhtml",
+    ]);
+    assert.equal(hardening.b08Text, "portal-caught");
+    assert.equal(hardening.b08Overflow, "");
+    assert.equal(hardening.b08PortalHosts, 0);
+    assert.equal(hardening.b08Escaped, 0);
+    assert.equal(hardening.b09Text, "outer:inner-fb");
+
+    // 9. Zero console or page errors
     assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join("; ")}`);
 
-    console.log("E2E PASSED: SVG, IPC race abort, error retry, Esc modal defer cleanup, CRUD, Router, 0 console errors.");
+    console.log("E2E PASSED: SVG, IPC race abort, error retry, Esc modal defer cleanup, CRUD, Router, Chromium hardening (B05/B08/B09/B10/B11), 0 console errors.");
   } finally {
     if (browser) await browser.close();
     await server.close();
