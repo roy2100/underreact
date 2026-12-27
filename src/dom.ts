@@ -74,6 +74,7 @@ const BOOLEAN_ATTRS = new Set([
   "readonly",
   "readOnly",
   "hidden",
+  "inert",
   "selected",
   "multiple",
   "open",
@@ -82,17 +83,37 @@ const BOOLEAN_ATTRS = new Set([
   "autoFocus",
   "novalidate",
   "noValidate",
+  "formnovalidate",
+  "formNoValidate",
+  "autoplay",
+  "autoPlay",
   "controls",
   "loop",
   "muted",
   "playsinline",
+  "playsInline",
+  "allowfullscreen",
+  "allowFullScreen",
+  "default",
+  "reversed",
+  "async",
+  "defer",
+  "nomodule",
+  "noModule",
+  "ismap",
+  "isMap",
+  "itemscope",
+  "itemScope",
 ]);
 
 const ENUMERATED_BOOL_ATTRS = new Set([
   "draggable",
   "spellcheck",
+  "spellCheck",
   "contenteditable",
   "contentEditable",
+  "writingsuggestions",
+  "writingSuggestions",
 ]);
 
 interface StyleState {
@@ -227,6 +248,10 @@ function applyProp(
 
   if (BOOLEAN_ATTRS.has(key)) {
     const attrName = key.toLowerCase();
+    if (attrName === "hidden" && typeof value === "string" && value !== "") {
+      el.setAttribute("hidden", value);
+      return;
+    }
     const truthy = Boolean(value);
     if (truthy) {
       el.setAttribute(attrName, "");

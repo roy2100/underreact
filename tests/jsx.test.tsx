@@ -390,4 +390,150 @@ describe("JSX runtime & DOM bindings", () => {
     unmount();
     container.remove();
   });
+
+  it("supports comprehensive HTML/SVG intrinsic elements, native DOM events, and enumerated/boolean attrs", () => {
+    const container = createContainer();
+    const events: string[] = [];
+    let videoEl: HTMLVideoElement | null = null;
+    let timeEl: HTMLTimeElement | null = null;
+    let detailsEl: HTMLDetailsElement | null = null;
+    let inputEl: HTMLInputElement | null = null;
+
+    const unmount = mount(
+      container,
+      <section lang="en" dir="ltr" inert={true} hidden="until-found" aria-live="polite">
+        <input
+          ref={(el) => {
+            inputEl = el;
+          }}
+          type="search"
+          enterKeyHint="search"
+          inputMode="search"
+          spellCheck={false}
+          maxLength={64}
+          onCompositionStart={() => events.push("start")}
+          onCompositionUpdate={() => events.push("update")}
+          onCompositionEnd={() => events.push("end")}
+          onBeforeInput={() => events.push("beforeinput")}
+        />
+        <time
+          ref={(el) => {
+            timeEl = el;
+          }}
+          dateTime="2026-12-28"
+        >
+          Dec 28
+        </time>
+        <video
+          ref={(el) => {
+            videoEl = el;
+          }}
+          playsInline={true}
+          controls={true}
+          muted={true}
+          preload="metadata"
+          onTimeUpdate={() => events.push("timeupdate")}
+        />
+        <details
+          ref={(el) => {
+            detailsEl = el;
+          }}
+          open={true}
+        >
+          <summary>Info</summary>
+          <progress value={50} max={100} />
+          <meter value={0.6} min={0} max={1} low={0.2} high={0.8} optimum={0.9} />
+        </details>
+        <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <clipPath id="clip">
+              <rect x={0} y={0} width={24} height={24} rx={4} />
+            </clipPath>
+            <filter id="blur">
+              <feGaussianBlur in="SourceGraphic" stdDeviation={2} />
+            </filter>
+          </defs>
+          <path
+            d="M0 0 L24 24"
+            stroke="currentColor"
+            stroke-width={2}
+            stroke-linecap="round"
+            fill-rule="evenodd"
+            clip-path="url(#clip)"
+          />
+        </svg>
+      </section>,
+    );
+
+    const section = container.querySelector("section")!;
+    expect(section.getAttribute("hidden")).toBe("until-found");
+    expect(section.hasAttribute("inert")).toBe(true);
+    expect(inputEl).toBeInstanceOf(HTMLInputElement);
+    expect(inputEl!.getAttribute("spellcheck")).toBe("false");
+    expect(inputEl!.getAttribute("enterkeyhint")).toBe("search");
+    expect(timeEl).toBeInstanceOf(HTMLTimeElement);
+    expect(timeEl!.getAttribute("datetime")).toBe("2026-12-28");
+    expect(videoEl).toBeInstanceOf(HTMLVideoElement);
+    expect(videoEl!.hasAttribute("playsinline")).toBe(true);
+    expect(detailsEl).toBeInstanceOf(HTMLDetailsElement);
+    expect(detailsEl!.hasAttribute("open")).toBe(true);
+
+    inputEl!.dispatchEvent(new Event("compositionstart"));
+    inputEl!.dispatchEvent(new Event("compositionupdate"));
+    inputEl!.dispatchEvent(new Event("compositionend"));
+    expect(events).toEqual(["start", "update", "end"]);
+
+    // Compile-time guard: React-only synthetic events and camelCase SVG presentation
+    // props must NOT be accepted, since underreact maps them literally to DOM APIs.
+    const _typeGuards = () => {
+      // @ts-expect-error React-only event name; native DOM uses onDblClick
+      const _badDblClick: import("underreact/jsx-runtime").HTMLButtonAttributes = { onDoubleClick: () => {} };
+      // @ts-expect-error React-only capture syntax is not supported by addEventListener
+      const _badCapture: import("underreact/jsx-runtime").HTMLButtonAttributes = { onClickCapture: () => {} };
+      // @ts-expect-error SVG presentation attrs are case-sensitive kebab-case
+      const _badSvgProp: import("underreact/jsx-runtime").SVGAttributes<SVGPathElement> = { strokeWidth: 2 };
+      return [_badDblClick, _badCapture, _badSvgProp];
+    };
+    expect(typeof _typeGuards).toBe("function");
+
+    // Compile-time completeness assertions against TypeScript's lib.dom.d.ts:
+    // fails `tsc --noEmit` if any standard HTML/SVG tag or DOM event is missing,
+    // or if any non-existent React-only event slips into DOMEventHandlers.
+    type RemoveIndex<T> = {
+      [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K];
+    };
+    type AssertNever<T extends never> = T;
+    type ExplicitIntrinsicKeys = keyof RemoveIndex<
+      import("underreact/jsx-runtime").JSX.IntrinsicElements
+    >;
+    type AllDomEventNames = keyof (GlobalEventHandlersEventMap &
+      ElementEventMap &
+      HTMLMediaElementEventMap);
+    type JsxEventNames = {
+      [K in keyof import("underreact/jsx-runtime").DOMEventHandlers]-?: K extends `on${infer E}`
+        ? Lowercase<E>
+        : never;
+    }[keyof import("underreact/jsx-runtime").DOMEventHandlers];
+
+    type _CheckMissingHtmlTags = AssertNever<
+      Exclude<keyof HTMLElementTagNameMap, ExplicitIntrinsicKeys>
+    >;
+    type _CheckMissingSvgTags = AssertNever<
+      Exclude<keyof SVGElementTagNameMap, ExplicitIntrinsicKeys>
+    >;
+    type _CheckInvalidJsxEvents = AssertNever<Exclude<JsxEventNames, AllDomEventNames>>;
+    type _CheckMissingDomEvents = AssertNever<
+      Exclude<Exclude<AllDomEventNames, `webkit${string}`>, JsxEventNames>
+    >;
+    const _completenessChecked: [
+      _CheckMissingHtmlTags?,
+      _CheckMissingSvgTags?,
+      _CheckInvalidJsxEvents?,
+      _CheckMissingDomEvents?,
+    ] = [];
+    expect(_completenessChecked).toEqual([]);
+
+    unmount();
+    container.remove();
+  });
 });

@@ -75,14 +75,14 @@ mount(document.getElementById("app")!, Counter);
 
 | Aspect | React 18 (`react` + `react-dom` + `scheduler`) | `underreact` (`src/*.ts`) |
 | --- | --- | --- |
-| Source / unminified size | ~34,630 lines (~1,150 KB dev bundle) | **~2,450 lines** across 9 TS files (types included) |
+| Source / unminified size | ~34,630 lines (~1,150 KB dev bundle) | **~2,260 lines** runtime across 9 TS files (+1,290 lines zero-runtime JSX DOM/SVG types) |
 | Production runtime | ~140.3 KB min (~46.1 KB gzip) | **~13–15 KB min (~4–5 KB gzip)** |
 | Component execution | Re-runs component function on every update + Fiber double-buffered VDOM diff | **Runs once** (setup semantics); signals update targeted DOM nodes/attrs directly |
 | Scheduling & reactivity | 31-bit Lanes scheduler + concurrent time-slicing | Push-pull dependency graph (`clean`/`check`/`dirty`) + synchronous `batch()` |
 | Lifecycle & effects | Hook linked lists (call-order rules) + `useEffect` dependency arrays | Explicit tree-scoped `ctx: Context` with cascading `AbortSignal`, `defer()`, `watch()`, `resource()` |
 | Events & lists | SyntheticEvent delegation + Fiber reconciler | Native `addEventListener` + comment-anchored keyed `<For>` |
 
-Because the entire runtime is ~2,450 lines of readable TypeScript with zero hidden compiler transforms, you can vendor, audit, and debug every line in minutes.
+Because the entire runtime is ~2,260 lines of readable TypeScript with zero hidden compiler transforms (with JSX DOM/SVG type declarations cleanly separated in `src/jsx-types.ts`), you can vendor, audit, and debug every line in minutes.
 
 ### Real-World Benchmark (`GitNap` macOS Desktop App)
 

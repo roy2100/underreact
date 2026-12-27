@@ -150,8 +150,8 @@ export function App(_props: Record<string, never>, ctx: Context) {
                   <div class="fact-label">core &amp; x/ extensions</div>
                 </div>
                 <div>
-                  <div class="fact-val">~2.4k LOC</div>
-                  <div class="fact-label">auditable TypeScript</div>
+                  <div class="fact-val">~2.3k LOC</div>
+                  <div class="fact-label">auditable TS runtime</div>
                 </div>
               </div>
             </div>
