@@ -52,6 +52,7 @@
 - **NEVER rely on `Proxy` or mutating objects in place**: always call `sig.set(next)` / `sig.update(...)` with a new reference.
 - **NEVER assume React DOM quirks**:
   - Use `onInput` for text `<input>` / `<textarea>` live updates (`onChange` is for checkboxes / `<select>`).
+  - JSX `on*` event names are lowercased (`onClick` -> `click`); for case-sensitive custom events or listener options (`passive`, `capture`), bind via `ref` + `addEventListener` + `ctx.defer`.
   - Use standard kebab-case SVG attributes (`stroke-width`, `stroke-linecap`), not React camelCase (`strokeWidth`).
   - Always include explicit CSS units in `style` objects (`{ marginTop: "2px" }`, never `{ marginTop: 2 }`).
 
