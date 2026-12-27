@@ -8,28 +8,29 @@
   - `const count = signal(0)` -> `count.get()`, `count.peek()`, `count.set(1)`, `count.update(n => n + 1)`.
   - `const doubled = computed(() => count.get() * 2)` -> lazy, cached, glitch-free `ReadonlySignal<T>`.
   - `batch(() => { a.set(1); b.set(2); })` -> coalesces synchronous writes.
+  - `untrack(() => sig.get())` -> reads signals without establishing reactive dependencies.
   - `MaybeReactive<T>` & `read(val)` -> accept plain values, `ReadonlySignal<T>`, or thunks `() => T` in reusable component props without rewriting unwrap helpers.
 - **Lifecycle & Async (`src/context.ts`)**:
-  - Every component has signature `(props: P, ctx: Context) => JSX.Element`.
+  - Every component has signature `(props: P, ctx: Context) => ChildValue`.
   - `ctx.defer(fn)` -> runs cleanup in LIFO order when component/branch unmounts.
-  - `ctx.onMount(fn)` -> runs once after the component's DOM nodes are attached to the document (use for `focus()` / layout measurement).
+  - `ctx.onMount(fn)` -> runs once after the component's DOM nodes are attached to the document (use for `focus()` / layout measurement). Errors dispatch to the nearest ancestor `<ErrorBoundary>` when present.
   - `ctx.signal` -> `AbortSignal`, automatically aborted on dispose.
   - `ctx.derive()` / `ctx.dispose()` -> child context cascaded with parent.
-  - `ctx.watch(source, (val, onCleanup) => { ... }, { immediate?: boolean })` -> explicit watcher; `onCleanup` runs before re-execution and on dispose.
+  - `const stop = ctx.watch(source, (val, onCleanup) => { ... }, { immediate?: boolean })` -> explicit watcher returning an idempotent `stop()` disposer; `onCleanup` runs untracked before re-execution, on error rollback, and on dispose.
   - `const res = ctx.resource(sourceOrNull, (val, abortSignal) => fetch(...))` -> exposes `res.loading`, `res.data`, `res.err`, `res.reload()`. Auto-aborts previous in-flight request on source change or dispose.
 - **DOM, List & Routing**:
   - `mount(container, App)` or `mount(container, <App />)` -> returns `unmount()`.
-  - `<For each={items} key={(it) => it.id}>{(item, itemCtx) => <Row item={item} />}</For>` -> `item` is a `ReadonlySignal<T>` updated in place when the same key changes; DOM nodes are reused and removed `itemCtx` is disposed.
-  - `<ErrorBoundary fallback={(err, reset) => ...}>{children}</ErrorBoundary>` -> isolates synchronous render crashes per panel, disposes partial `ctx`, and recovers via `reset()`.
-  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1", { replace?: boolean })`, `currentRoute`, or isolated `createRouter({ mode: "hash" | "history" | "memory" })` -> exposes `currentRoute`, `pathname`, and `search` signals (`Router` subscribes to `pathname` only, so query/hash updates do not remount active routes).
+  - `<For each={items} key={(it) => it.id}>{(item, itemCtx) => <Row item={item} />}</For>` -> `item` is a `ReadonlySignal<T>` updated in place when the same key changes; DOM nodes are reused, removed `itemCtx` is disposed, and duplicate keys throw explicitly.
+  - `<ErrorBoundary fallback={(err, reset) => ...}>{children}</ErrorBoundary>` -> isolates synchronous render/update/`onMount` crashes per panel, disposes partial `ctx`, forwards fallback errors to outer boundaries, and recovers via `reset()`.
+  - `<Router routes={[{ path: "/notes/:id", component: NoteView }]} fallback={NotFound} />`, `navigate("/notes/1", { replace?: boolean })`, `currentRoute`, or isolated `createRouter({ mode: "hash" | "history" | "memory" })` -> exposes `currentRoute`, `pathname`, and `search` signals (`Router` subscribes to `pathname` only, so query/hash updates do not remount active routes; default router is lazily initialized for tree-shaking).
 
 ## Official Extensions (`x/` — Zero Runtime Dependencies)
 
 - **`underreact/x/icon`** (`x/icon/lucide.ts`):
   - `<Icon icon={Search} size={18} strokeWidth={2} />` -> structural `IconNode` adapter compatible with `lucide` icon exports (zero dependency on `lucide`; supports reactive `MaybeReactive` props).
 - **`underreact/x/ui/*`** (headless, unstyled primitives using `data-state` & WAI-ARIA):
-  - `underreact/x/ui/portal`: `Portal`, `bindPortal`, reference-counted `lockBodyScroll()`, and LIFO `pushEscapeHandler()` for nested overlays.
-  - `underreact/x/ui/dialog`: `Dialog`, `AlertDialog`, and promise-based `createConfirm<T>()` (auto-settles superseded prompts with `false`).
+  - `underreact/x/ui/portal`: `Portal`, `bindPortal`, reference-counted `lockBodyScroll()`, and LIFO `pushEscapeHandler()` for nested overlays. Supports reactive zero-arg thunk `children` or explicit `render={(portalCtx) => ...}`.
+  - `underreact/x/ui/dialog`: `Dialog`, `AlertDialog`, and promise-based `createConfirm<T>()` (auto-settles superseded prompts with `false`). Supports reactive zero-arg thunk `children` or explicit `render={({ close }, ctx) => ...}`.
   - `underreact/x/ui/tabs`: `Tabs` with horizontal/vertical arrow keys, `Home`/`End`, disabled skipping, and roving DOM focus.
   - `underreact/x/ui/select`: `Select` with viewport-aware flip positioning, keyboard navigation, LIFO Escape, and `renderIcon`/`renderIndicator` slots.
 
@@ -41,10 +42,11 @@
 
 ## Anti-Patterns (DO NOT DO)
 
-- **NEVER call `.get()` directly at top level of JSX**:
-  - Bad: `<div>{count.get()}</div>` (evaluates once, never updates!)
-  - Good: `<div>{count}</div>` or `<div>{() => count.get() * 2}</div>`
+- **NEVER call `.get()` or `read()` directly at top level of JSX**:
+  - Bad: `<div>{count.get()}</div>` or `<div>{read(label)}</div>` (evaluates once, never updates!)
+  - Good: `<div>{count}</div>` or `<div>{() => count.get() * 2}</div>` or `<div>{() => read(label)}</div>`
   - Run `pnpm run check:jsx` (`node scripts/check-underreact.ts <dir>`) to catch mistakes.
+- **NEVER combine `innerHTML` and `children` on the same element** (throws explicitly to prevent lost anchors and leaked subscriptions).
 - **NEVER use React hooks or implicit cleanup** (`useState`, `useEffect`, `onCleanup`). Use `signal()` and `ctx.watch()` / `ctx.defer()`.
 - **NEVER forget `ctx.defer`** when attaching `window` / `document` listeners or `setInterval`.
 - **NEVER rely on `Proxy` or mutating objects in place**: always call `sig.set(next)` / `sig.update(...)` with a new reference.

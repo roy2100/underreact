@@ -1,8 +1,9 @@
 {
   "name": "underreact",
   "version": "0.3.2",
+  "private": true,
   "type": "module",
-  "description": "Go-style zero-magic TSX frontend framework",
+  "description": "Go-style, TS-source-only, zero-magic TSX frontend framework (not published to npm)",
   "exports": {
     ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",

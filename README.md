@@ -6,15 +6,17 @@ Go-style, zero-magic, zero-VDOM TSX frontend framework for client-side apps — 
 - **Explicit `ctx: Context`** instead of implicit global owners or hooks (`ctx.defer`, `ctx.onMount`, `ctx.signal`, `ctx.watch`, `ctx.resource`).
 - **Explicit `Signal<T>`** instead of `Proxy` magic (`signal`, `computed`, `batch`, glitch-free Push-Pull dependency tracking).
 - **Complete app primitives**: keyed `<For>` (with reactive item signals), `<ErrorBoundary>`, `createRouter()` / `<Router>`, SVG namespace support, and cursor-safe inputs.
-- **Source-distributed** directly as TypeScript (`exports` point to `./src/*.ts`); **~5 KB** minified + gzipped core.
+- **TS-source-only & never published to npm** (`"private": true`): eliminates npm supply-chain poisoning and opaque prebuilt bundles — vendor `src/` directly or pin a GitHub tag; **~5 KB** minified + gzipped core.
 
 ## Install
+
+`underreact` is **TS-source-only** and is **intentionally not published to npm** to avoid registry supply-chain risk. Consume the readable TypeScript source directly:
 
 ### Option A: Vendor directly (recommended for Wails / Tauri & self-contained apps)
 
 Copy `src/` into your project's `src/vendor/underreact/` and configure aliases in `tsconfig.json` and `vite.config.ts` (see [AGENTS.md](./AGENTS.md)).
 
-### Option B: Install directly from GitHub
+### Option B: Pin directly from GitHub (git tag / commit SHA)
 
 ```bash
 pnpm add github:roy2100/underreact#v0.3.2
@@ -73,14 +75,14 @@ mount(document.getElementById("app")!, Counter);
 
 | Aspect | React 18 (`react` + `react-dom` + `scheduler`) | `underreact` (`src/*.ts`) |
 | --- | --- | --- |
-| Source / unminified size | ~34,630 lines (~1,150 KB dev bundle) | **2,155 lines** across 9 TS files (56.5 KB, types included) |
+| Source / unminified size | ~34,630 lines (~1,150 KB dev bundle) | **~2,450 lines** across 9 TS files (types included) |
 | Production runtime | ~140.3 KB min (~46.1 KB gzip) | **~13–15 KB min (~4–5 KB gzip)** |
 | Component execution | Re-runs component function on every update + Fiber double-buffered VDOM diff | **Runs once** (setup semantics); signals update targeted DOM nodes/attrs directly |
 | Scheduling & reactivity | 31-bit Lanes scheduler + concurrent time-slicing | Push-pull dependency graph (`clean`/`check`/`dirty`) + synchronous `batch()` |
 | Lifecycle & effects | Hook linked lists (call-order rules) + `useEffect` dependency arrays | Explicit tree-scoped `ctx: Context` with cascading `AbortSignal`, `defer()`, `watch()`, `resource()` |
-| Events & lists | SyntheticEvent delegation + Fiber reconciler | Native `addEventListener` + 211-line comment-anchored keyed `<For>` |
+| Events & lists | SyntheticEvent delegation + Fiber reconciler | Native `addEventListener` + comment-anchored keyed `<For>` |
 
-Because the entire runtime is 2,155 lines of readable TypeScript with zero hidden compiler transforms, you can vendor, audit, and debug every line in minutes.
+Because the entire runtime is ~2,450 lines of readable TypeScript with zero hidden compiler transforms, you can vendor, audit, and debug every line in minutes.
 
 ### Real-World Benchmark (`GitNap` macOS Desktop App)
 

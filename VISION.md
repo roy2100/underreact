@@ -48,6 +48,7 @@ A boring, timeless, Go-style frontend ecosystem:
 
 Knowing what `underreact` will **not** build protects everything it does well:
 
+- **No npm registry distribution (TS-source-only)** — `underreact` is intentionally **never published to npm** (`"private": true`). Consuming source directly via vendoring or a pinned Git commit/tag eliminates npm supply-chain poisoning, account-hijack publishing, and opaque prebuilt bundles.
 - **No SSR, hydration, or React Server Components** — `underreact` is built for client-side apps, not SEO/content sites.
 - **No Virtual DOM or concurrent time-slicing scheduler** — fine-grained signals update the exact DOM node directly.
 - **No custom compiler / DSL** — if standard TypeScript cannot express it cleanly, we redesign the API rather than invent a compiler plugin.
