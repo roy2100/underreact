@@ -5,8 +5,8 @@ import { HeroDemo } from "./demos/HeroDemo";
 import { UiShowcase } from "./demos/UiShowcase";
 import { Quickstart } from "./demos/Quickstart";
 
-const VERSION_BADGE = "v1.1";
-const INSTALL_CMD = "pnpm add github:roy2100/underreact#v1.1.0";
+const VERSION_BADGE = "v1.2";
+const INSTALL_CMD = "pnpm add github:roy2100/underreact#v1.2.0";
 const REPO_URL = "https://github.com/roy2100/underreact";
 
 const BENCHMARK_ROWS = [

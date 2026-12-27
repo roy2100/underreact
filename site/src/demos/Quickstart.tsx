@@ -43,7 +43,7 @@ resolve: {
   },
   github: {
     filename: "shell + tsconfig.json",
-    code: `pnpm add github:roy2100/underreact#v1.1.0
+    code: `pnpm add github:roy2100/underreact#v1.2.0
 
 // tsconfig.json
 {
