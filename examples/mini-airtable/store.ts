@@ -1,9 +1,11 @@
+/// <reference types="vite/client" />
 import { batch, computed, signal, type Signal } from "underreact";
 
 export const statuses = ["Todo", "Doing", "Done"] as const;
 export type Status = typeof statuses[number];
 
-export const rows = Array.from({ length: 100 }, (_, i) => {
+const length = import.meta.env.MODE === "benchmark" ? Number(location.search.slice(1)) || 100 : 100;
+export const rows = Array.from({ length }, (_, i) => {
   const price = signal(10 + (i * 17) % 90);
   const qty = signal(1 + i % 9);
   return {

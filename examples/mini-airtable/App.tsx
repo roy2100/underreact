@@ -1,4 +1,4 @@
-import { For, computed, mount, signal } from "underreact";
+import { batch, For, computed, mount, signal } from "underreact";
 import { commit, mounts, redoCount, replay, rows, statuses, sum, undoCount } from "./store";
 import { TableView } from "./TableView";
 
@@ -63,4 +63,13 @@ function App() {
   );
 }
 
+if (import.meta.env.MODE === "benchmark") performance.mark("mount-start");
 mount(document.getElementById("app")!, App);
+if (import.meta.env.MODE === "benchmark") {
+  performance.measure("mount", "mount-start");
+  Object.assign(window, {
+    bumpPrices: () => batch(() => {
+      for (const row of rows) row.price.update(value => value + 1);
+    }),
+  });
+}
