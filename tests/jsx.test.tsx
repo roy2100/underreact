@@ -304,6 +304,57 @@ describe("JSX runtime & DOM bindings", () => {
     container.remove();
   });
 
+  it("runs root defers before detaching root DOM nodes on unmount", () => {
+    const container = createContainer();
+    const events: string[] = [];
+    let rootEl: HTMLDivElement | null = null;
+
+    function App(_props: Record<string, never>, ctx: Context) {
+      ctx.defer(() => {
+        events.push(`app:${Boolean(rootEl?.isConnected)}`);
+      });
+      return (
+        <div
+          ref={(node) => {
+            rootEl = node;
+          }}
+        >
+          root
+        </div>
+      );
+    }
+
+    const unmountApp = mount(container, App);
+    unmountApp();
+    expect(events).toEqual(["app:true"]);
+    expect(container.childNodes.length).toBe(0);
+
+    // JSX element roots bind listeners/effects directly on rootCtx; they must
+    // tear down before the root DOM node is removed from the container.
+    let btnEl!: HTMLButtonElement;
+    const unmountEl = mount(
+      container,
+      <button
+        ref={(node) => {
+          btnEl = node;
+          const origRemoveListener = node.removeEventListener.bind(node);
+          node.removeEventListener = (...args: Parameters<typeof node.removeEventListener>) => {
+            events.push(`removeListener:${node.isConnected}`);
+            return origRemoveListener(...args);
+          };
+        }}
+        onClick={() => {}}
+      >
+        click
+      </button>,
+    );
+    unmountEl();
+    expect(btnEl.isConnected).toBe(false);
+    expect(events).toEqual(["app:true", "removeListener:true"]);
+    expect(container.childNodes.length).toBe(0);
+    container.remove();
+  });
+
   it("ErrorBoundary catches render errors, disposes leaked child ctx, and supports reset()", () => {
     const container = createContainer();
     let shouldCrash = true;

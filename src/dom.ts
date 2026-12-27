@@ -676,6 +676,8 @@ export function mount(
   if (isContextDisposed(rootCtx)) return () => {};
   const isSvg = isSvgParent(container, false);
   let nodes: Node[] = [];
+  // Register before materialization so LIFO teardown runs all defers before detaching DOM.
+  rootCtx.defer(() => removeNodes(nodes));
 
   try {
     if (typeof root === "function") {
@@ -688,7 +690,6 @@ export function mount(
       nodes = materializeChild(root as ChildValue, rootCtx, isSvg);
     }
 
-    rootCtx.defer(() => removeNodes(nodes));
     for (let i = 0; i < nodes.length && !isContextDisposed(rootCtx); i += 1) {
       container.appendChild(nodes[i]);
     }
