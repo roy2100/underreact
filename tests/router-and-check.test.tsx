@@ -210,7 +210,116 @@ describe("check-underreact static JSX guardrail", () => {
 
     const diagnostics = checkSource(sample, "Sample.tsx");
     expect(diagnostics).toHaveLength(2);
+    expect(diagnostics[0].rule).toBe("bare-signal-read-in-jsx");
     expect(diagnostics[0].snippet).toBe("{count.get()}");
+    expect(diagnostics[1].rule).toBe("bare-signal-read-in-jsx");
     expect(diagnostics[1].snippet).toBe("{query.get()}");
+  });
+
+  it("tracks local snapshot variables and allows reads inside reactive or returned thunks", () => {
+    const sample = `
+      function Bad() {
+        const val = count.get();
+        const label = read(title);
+        return (
+          <div>
+            <span>{val}</span>
+            <p>{label.toUpperCase()}</p>
+          </div>
+        );
+      }
+      function Good() {
+        const mapVal = myMap.get("key");
+        return (
+          <div>
+            <span>{mapVal}</span>
+            <span>{() => { const v = count.get(); return v; }}</span>
+            <For each={rows} key={(x) => x.id}>
+              {(item) => () => {
+                const name = item.get().name;
+                return <span>{name}</span>;
+              }}
+            </For>
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Snapshot.tsx");
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.every((d) => d.rule === "bare-signal-read-in-jsx")).toBe(true);
+    expect(diagnostics[0].snippet).toBe("{val}");
+    expect(diagnostics[1].snippet).toBe("{label.toUpperCase()}");
+  });
+
+  it("flags signal()/computed() inside reactive JSX thunks and allows them in setup or event handlers", () => {
+    const sample = `
+      function Comp() {
+        const ok = signal(0);
+        const okDouble = computed(() => ok.get() * 2);
+        return (
+          <div>
+            {() => {
+              const bad = signal(1);
+              const badDerived = computed(() => bad.get() + 1);
+              return <span>{badDerived}</span>;
+            }}
+            <button onClick={() => { const temp = signal(0); console.log(temp.peek()); }}>
+              Click
+            </button>
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "ThunkState.tsx");
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.every((d) => d.rule === "state-in-reactive-thunk")).toBe(true);
+  });
+
+  it("flags 1-arg .set()/.update() inside computed() without flagging Map.set(k, v)", () => {
+    const sample = `
+      const bad1 = computed(() => {
+        other.set(1);
+        return count.get();
+      });
+      const bad2 = computed(() => {
+        other.update((n) => n + 1);
+        return count.get();
+      });
+      const good = computed(() => {
+        const m = new Map<string, number>();
+        m.set("a", count.get());
+        return m;
+      });
+    `;
+
+    const diagnostics = checkSource(sample, "ComputedWrite.ts");
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.every((d) => d.rule === "write-in-computed")).toBe(true);
+  });
+
+  it("supports inline and previous-line underreact-ignore suppressions", () => {
+    const sample = `
+      function Suppressed() {
+        const bad = computed(() => {
+          // underreact-ignore write-in-computed
+          other.set(1);
+          return count.get();
+        });
+        return (
+          <div>
+            {/* underreact-ignore bare-signal-read-in-jsx */}
+            <span>{count.get()}</span>
+            <span>{count.get()}</span> {/* underreact-ignore */}
+            <span>{count.get()}</span>
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Suppress.tsx");
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].rule).toBe("bare-signal-read-in-jsx");
   });
 });

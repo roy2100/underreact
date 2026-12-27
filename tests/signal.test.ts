@@ -209,4 +209,47 @@ describe("signal", () => {
 
     dispose();
   });
+
+  it("forbids writing to a signal inside computed() (direct, indirect, and same-value writes)", () => {
+    const src = signal(1);
+    const side = signal(0);
+
+    const directWrite = computed(() => {
+      // underreact-ignore write-in-computed
+      side.set(src.get());
+      return src.get() * 2;
+    });
+    expect(() => directWrite.get()).toThrow("cannot write to a signal inside computed()");
+
+    const helper = () => side.set(0); // same value as initial 0
+    const indirectWrite = computed(() => {
+      helper();
+      return src.get();
+    });
+    expect(() => indirectWrite.get()).toThrow("cannot write to a signal inside computed()");
+  });
+
+  it("includes recent cycle steps in infinite reactive update cycle errors", () => {
+    const a = signal(0);
+    const dispose = effect(function pingPong() {
+      const v = a.get();
+      if (v > 0) {
+        a.set(v + 1);
+      }
+    });
+
+    let errMsg = "";
+    try {
+      a.set(1);
+    } catch (err) {
+      errMsg = (err as Error).message;
+    }
+
+    expect(errMsg).toContain("infinite reactive update cycle detected");
+    expect(errMsg).toContain("Recent cycle steps:");
+    expect(errMsg).toContain("effect(pingPong)");
+    expect(errMsg).toContain("=>");
+
+    dispose();
+  });
 });

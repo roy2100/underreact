@@ -232,7 +232,8 @@ describe("context", () => {
     expect(mountedRuns).toBe(2);
     expect(errorSpy).toHaveBeenCalledTimes(2);
 
-    // Late watch/onMount on disposed context are safe no-ops
+    // Late watch/onMount on disposed context are safe no-ops and emit a warning
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const a = signal(1);
     let watched = 0;
     ctx.dispose();
@@ -246,7 +247,11 @@ describe("context", () => {
     a.set(2);
     expect(watched).toBe(0);
     expect(mountedRuns).toBe(2);
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(warnSpy.mock.calls[0][0]).toContain("ctx.watch()");
+    expect(warnSpy.mock.calls[1][0]).toContain("ctx.onMount()");
 
+    warnSpy.mockRestore();
     errorSpy.mockRestore();
   });
 });
