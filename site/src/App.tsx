@@ -5,6 +5,7 @@ import { HeroDemo } from "./demos/HeroDemo";
 import { UiShowcase } from "./demos/UiShowcase";
 import { Quickstart } from "./demos/Quickstart";
 
+const VERSION_BADGE = "v1.1";
 const INSTALL_CMD = "pnpm add github:roy2100/underreact#v1.1.0";
 const REPO_URL = "https://github.com/roy2100/underreact";
 
@@ -95,7 +96,7 @@ export function App(_props: Record<string, never>, ctx: Context) {
         <div class="wrap topbar-inner">
           <a href="#" class="brand">
             <span>underreact</span>
-            <span class="brand-version">v1.0</span>
+            <span class="brand-version">{VERSION_BADGE}</span>
           </a>
           <nav class="nav" aria-label="Primary">
             <a href="#ui">x/ui</a>
