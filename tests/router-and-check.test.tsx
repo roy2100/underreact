@@ -234,6 +234,8 @@ describe("check-underreact static JSX guardrail", () => {
           <div>
             <span>{mapVal}</span>
             <span>{() => { const v = count.get(); return v; }}</span>
+            {show ? (() => { const c = count.get(); return <span>{c}</span>; }) : null}
+            {show && (() => { const c = count.get(); return <span>{c}</span>; })}
             <For each={rows} key={(x) => x.id}>
               {(item) => () => {
                 const name = item.get().name;

@@ -335,6 +335,42 @@ export function checkSource(src: string, file = "<memory>.tsx"): Diagnostic[] {
       }
     }
 
+    function visitJsxChildExpr(expr: ts.Expression): boolean {
+      const unwrapped = unwrapParens(expr);
+      if (
+        (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) &&
+        unwrapped.parameters.length === 0
+      ) {
+        pushScope();
+        visit(unwrapped.body, true);
+        popScope();
+        return true;
+      }
+      if (ts.isConditionalExpression(unwrapped)) {
+        visit(unwrapped.condition, inReactiveThunk);
+        if (!visitJsxChildExpr(unwrapped.whenTrue)) {
+          visit(unwrapped.whenTrue, inReactiveThunk);
+        }
+        if (!visitJsxChildExpr(unwrapped.whenFalse)) {
+          visit(unwrapped.whenFalse, inReactiveThunk);
+        }
+        return true;
+      }
+      if (
+        ts.isBinaryExpression(unwrapped) &&
+        (unwrapped.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+          unwrapped.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+          unwrapped.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+      ) {
+        visit(unwrapped.left, inReactiveThunk);
+        if (!visitJsxChildExpr(unwrapped.right)) {
+          visit(unwrapped.right, inReactiveThunk);
+        }
+        return true;
+      }
+      return false;
+    }
+
     if (ts.isJsxExpression(node) && node.expression) {
       const expr = node.expression;
       const parentAttr = ts.isJsxAttribute(node.parent) ? node.parent : null;
@@ -346,15 +382,7 @@ export function checkSource(src: string, file = "<memory>.tsx"): Diagnostic[] {
         scanTopLevelExpr(expr, expr.getText(sourceFile).trim());
       }
 
-      const unwrapped = unwrapParens(expr);
-      if (
-        !isEventOrRef &&
-        (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) &&
-        unwrapped.parameters.length === 0
-      ) {
-        pushScope();
-        visit(unwrapped.body, true);
-        popScope();
+      if (!isEventOrRef && visitJsxChildExpr(expr)) {
         return;
       }
     }
