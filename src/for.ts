@@ -83,7 +83,6 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
   const disposeEffect = effect(() => {
     const items = getItems() ?? [];
     const nextKeys: Array<string | number> = [];
-    const nextKeySet = new Set<string | number>();
     const seenIndex = new Map<string | number, number>();
 
     for (let i = 0; i < items.length; i += 1) {
@@ -96,7 +95,6 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
       }
       seenIndex.set(k, i);
       nextKeys.push(k);
-      nextKeySet.add(k);
     }
 
     const parent = initialized ? anchor.parentNode : fragment;
@@ -153,7 +151,7 @@ export function For<T>(props: ForProps<T>, ctx: Context): DocumentFragment {
     untrack(() => {
       for (let i = 0; i < orderedKeys.length; i += 1) {
         const oldKey = orderedKeys[i];
-        if (!nextKeySet.has(oldKey)) {
+        if (!seenIndex.has(oldKey)) {
           const oldEntry = entries.get(oldKey);
           if (oldEntry !== undefined) {
             disposeEntry(oldEntry);

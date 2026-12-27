@@ -26,6 +26,27 @@ describe("context", () => {
     expect(order).toEqual(["third", "second", "first", "late"]);
   });
 
+  it("keeps signal identity across disposal and aborts before cleanup", () => {
+    const ctx = createRootContext();
+    const signal = ctx.signal;
+    const events: string[] = [];
+    signal.addEventListener("abort", () => events.push("abort"));
+    ctx.defer(() => events.push("cleanup"));
+
+    expect(ctx.signal).toBe(signal);
+    ctx.dispose();
+    expect(ctx.signal).toBe(signal);
+    expect(events).toEqual(["abort", "cleanup"]);
+  });
+
+  it("returns a stable aborted signal when first read after disposal", () => {
+    const ctx = createRootContext();
+    ctx.dispose();
+    const signal = ctx.signal;
+    expect(signal.aborted).toBe(true);
+    expect(ctx.signal).toBe(signal);
+  });
+
   it("isolates errors thrown in defer callbacks so remaining defers still execute", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const ctx = createRootContext();

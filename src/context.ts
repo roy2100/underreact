@@ -44,7 +44,7 @@ function runSafely(fn: () => void, label: string): void {
 }
 
 class ContextImpl implements Context {
-  private readonly controller = new AbortController();
+  private controller?: AbortController;
   readonly parent: ContextImpl | null;
   private readonly children = new Set<ContextImpl>();
   private readonly defers: Array<() => void> = [];
@@ -58,7 +58,6 @@ class ContextImpl implements Context {
     if (parent !== null) {
       if (parent.disposed) {
         this.disposed = true;
-        this.controller.abort();
       } else {
         parent.children.add(this);
       }
@@ -66,6 +65,12 @@ class ContextImpl implements Context {
   }
 
   get signal(): AbortSignal {
+    if (!this.controller) {
+      this.controller = new AbortController();
+      if (this.disposed) {
+        this.controller.abort();
+      }
+    }
     return this.controller.signal;
   }
 
@@ -152,7 +157,7 @@ class ContextImpl implements Context {
       this.parent.children.delete(this);
     }
 
-    this.controller.abort();
+    this.controller?.abort();
 
     // Cascade dispose to children in LIFO order of creation.
     const childrenSnapshot = Array.from(this.children);
