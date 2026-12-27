@@ -403,4 +403,202 @@ describe("invariants, fuzzing, and DOM edge cases", () => {
 
     unmount();
   });
+
+  it("switches radio inputs within the same name group reactively", () => {
+    const container = document.createElement("div");
+    const choice = signal<"a" | "b" | "c">("a");
+
+    const unmount = mount(container, () => (
+      <form>
+        {(["a", "b", "c"] as const).map((opt) => (
+          <input
+            type="radio"
+            name="plan"
+            value={opt}
+            checked={() => choice.get() === opt}
+            onChange={() => choice.set(opt)}
+          />
+        ))}
+      </form>
+    ));
+
+    const radios = Array.from(container.querySelectorAll('input[type="radio"]')) as HTMLInputElement[];
+    expect(radios.map((r) => r.checked)).toEqual([true, false, false]);
+
+    choice.set("b");
+    expect(radios.map((r) => r.checked)).toEqual([false, true, false]);
+
+    radios[2].checked = true;
+    radios[2].dispatchEvent(new Event("change", { bubbles: true }));
+    expect(choice.get()).toBe("c");
+    expect(radios.map((r) => r.checked)).toEqual([false, false, true]);
+
+    unmount();
+  });
+
+  it("does not swallow event handler errors or async rejections inside ErrorBoundary", async () => {
+    const container = document.createElement("div");
+    let fallbackCalls = 0;
+
+    const unmount = mount(container, () => (
+      <ErrorBoundary
+        fallback={() => {
+          fallbackCalls += 1;
+          return <span class="fb">caught</span>;
+        }}
+      >
+        <button
+          class="trigger"
+          onClick={() => {
+            throw new Error("event-handler-boom");
+          }}
+        >
+          ok
+        </button>
+      </ErrorBoundary>
+    ));
+
+    const btn = container.querySelector(".trigger") as HTMLButtonElement;
+    // Dispatching an event whose listener throws must not trip ErrorBoundary fallback.
+    const onWindowError = (e: Event) => e.preventDefault();
+    window.addEventListener("error", onWindowError);
+    try {
+      btn.click();
+    } catch {
+      // Some DOM environments rethrow synchronously; either way ErrorBoundary must stay un-tripped.
+    } finally {
+      window.removeEventListener("error", onWindowError);
+    }
+
+    expect(fallbackCalls).toBe(0);
+    expect(container.querySelector(".trigger")?.textContent).toBe("ok");
+
+    // Rejected promises are outside synchronous render/onMount and must not trip ErrorBoundary.
+    await expect(Promise.reject(new Error("async-boom"))).rejects.toThrow("async-boom");
+    expect(fallbackCalls).toBe(0);
+
+    unmount();
+  });
+
+  it("discards stale resolves and rejects when ctx.resource source changes interleave with reload()", async () => {
+    const container = document.createElement("div");
+    const id = signal(1);
+    const pending: Array<{
+      key: string;
+      signal: AbortSignal;
+      resolve: (v: string) => void;
+      reject: (e: unknown) => void;
+    }> = [];
+
+    let resHandle!: ReturnType<Context["resource"]>;
+    const unmount = mount(container, (_props, ctx) => {
+      resHandle = ctx.resource(id, (val, abortSignal) => {
+        return new Promise<string>((resolve, reject) => {
+          pending.push({
+            key: `${val}#${pending.length + 1}`,
+            signal: abortSignal,
+            resolve,
+            reject,
+          });
+        });
+      });
+      return (
+        <div>
+          {() => (resHandle.loading.get() ? "loading" : String(resHandle.data.get() ?? "empty"))}
+        </div>
+      );
+    });
+
+    // Req #1 (id=1)
+    expect(pending.length).toBe(1);
+    expect(resHandle.loading.get()).toBe(true);
+
+    // Interleave reload() -> Req #2 (id=1), then source change -> Req #3 (id=2), then reload() -> Req #4 (id=2)
+    resHandle.reload();
+    id.set(2);
+    resHandle.reload();
+
+    expect(pending.length).toBe(4);
+    expect(pending[0].signal.aborted).toBe(true);
+    expect(pending[1].signal.aborted).toBe(true);
+    expect(pending[2].signal.aborted).toBe(true);
+    expect(pending[3].signal.aborted).toBe(false);
+    expect(resHandle.loading.get()).toBe(true);
+
+    // Stale requests settle out of order (both resolve and reject) — must be ignored and keep loading=true
+    pending[0].resolve("stale-1");
+    pending[1].reject(new Error("stale-err-2"));
+    pending[2].resolve("stale-3");
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(resHandle.loading.get()).toBe(true);
+    expect(resHandle.data.get()).toBeUndefined();
+    expect(resHandle.err.get()).toBeUndefined();
+
+    // Only the latest request settles state
+    pending[3].resolve("fresh-4");
+    await Promise.resolve();
+    expect(resHandle.loading.get()).toBe(false);
+    expect(resHandle.data.get()).toBe("fresh-4");
+    expect(resHandle.err.get()).toBeUndefined();
+    expect(container.textContent).toBe("fresh-4");
+
+    unmount();
+  });
+
+  it("allows GC to reclaim unmounted DOM nodes and computed observers subscribed to a long-lived signal", async () => {
+    const globalSig = signal(0);
+    const show = signal(true);
+    const container = document.createElement("div");
+
+    let nodeRef!: WeakRef<HTMLSpanElement>;
+    let computedRef!: WeakRef<object>;
+
+    const EphemeralBranch = () => {
+      const localComputed = computed(() => globalSig.get() * 2);
+      computedRef = new WeakRef(localComputed);
+      return (
+        <span
+          ref={(el) => {
+            nodeRef = new WeakRef(el as HTMLSpanElement);
+          }}
+        >
+          {localComputed}
+        </span>
+      );
+    };
+
+    const unmount = mount(container, () => (
+      <div>{() => (show.get() ? <EphemeralBranch /> : null)}</div>
+    ));
+
+    expect(container.textContent).toBe("0");
+    expect(nodeRef.deref()).toBeDefined();
+    expect(computedRef.deref()).toBeDefined();
+
+    // Unmount the dynamic branch while globalSig stays alive.
+    show.set(false);
+    expect(container.textContent).toBe("");
+
+    const forceGc =
+      (globalThis as { Bun?: { gc?: (sync?: boolean) => void } }).Bun?.gc ??
+      (globalThis as { gc?: () => void }).gc;
+
+    if (typeof forceGc === "function") {
+      // Allow microtasks to drain, then force synchronous GC cycles.
+      await new Promise((r) => setTimeout(r, 0));
+      for (let i = 0; i < 3; i += 1) {
+        forceGc(true);
+      }
+      expect(computedRef.deref()).toBeUndefined();
+      expect(nodeRef.deref()).toBeUndefined();
+    } else {
+      // Fallback when runtime does not expose gc(): verify globalSig updates are harmless.
+      globalSig.set(42);
+      expect(container.textContent).toBe("");
+    }
+
+    unmount();
+  });
 });

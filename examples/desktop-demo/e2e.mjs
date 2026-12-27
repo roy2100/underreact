@@ -260,11 +260,162 @@ async function main() {
     assert.equal(hardening.b08Escaped, 0);
     assert.equal(hardening.b09Text, "outer:inner-fb");
 
-    // 9. Zero console or page errors
+    // 9. Real Chromium browser semantics: controlled input caret, Select viewport flip, Dialog+Select Escape LIFO & focus restore
+    await page.evaluate(
+      async ({ urPath, jsxPath, dialogPath, selectPath }) => {
+        const ur = await import(urPath);
+        const { jsx, jsxs } = await import(jsxPath);
+        const { Dialog } = await import(dialogPath);
+        const { Select } = await import(selectPath);
+
+        const host = document.createElement("div");
+        host.id = "browser-semantics-host";
+        document.body.appendChild(host);
+
+        const text = ur.signal("hello");
+        const bottomSelected = ur.signal("opt-1");
+        const dialogOpen = ur.signal(false);
+        const innerSelected = ur.signal("a");
+        const manyOptions = Array.from({ length: 8 }, (_, i) => ({
+          value: `opt-${i + 1}`,
+          label: `Option ${i + 1}`,
+        }));
+
+        const unmount = ur.mount(
+          host,
+          jsxs("div", {
+            children: [
+              jsx("input", {
+                id: "caret-input",
+                value: text,
+                onInput: (e) => text.set(e.currentTarget.value),
+              }),
+              jsx("div", {
+                style: { position: "fixed", bottom: "8px", left: "20px", zIndex: "10" },
+                children: jsx(Select, {
+                  value: bottomSelected,
+                  onValueChange: (v) => bottomSelected.set(v),
+                  options: manyOptions,
+                  "aria-label": "Bottom Select",
+                }),
+              }),
+              jsx("button", {
+                id: "open-nested-dialog",
+                onClick: () => dialogOpen.set(true),
+                children: "Open Dialog",
+              }),
+              jsx(Dialog, {
+                open: dialogOpen,
+                onClose: () => dialogOpen.set(false),
+                "aria-label": "Nested Dialog",
+                contentStyle: {
+                  position: "fixed",
+                  top: "40px",
+                  left: "40px",
+                  zIndex: "100",
+                  background: "#fff",
+                  padding: "12px",
+                },
+                children: () =>
+                  jsxs("div", {
+                    id: "nested-dialog-body",
+                    children: [
+                      jsx("p", { children: "Dialog Content" }),
+                      jsx(Select, {
+                        value: innerSelected,
+                        onValueChange: (v) => innerSelected.set(v),
+                        options: [
+                          { value: "a", label: "Alpha" },
+                          { value: "b", label: "Beta" },
+                        ],
+                        "aria-label": "Inner Select",
+                      }),
+                    ],
+                  }),
+              }),
+            ],
+          }),
+        );
+        window.__cleanupBrowserSemantics = () => {
+          unmount();
+          host.remove();
+        };
+      },
+      {
+        urPath: `/@fs${path.join(repoRoot, "src/index.ts")}`,
+        jsxPath: `/@fs${path.join(repoRoot, "src/jsx-runtime.ts")}`,
+        dialogPath: `/@fs${path.join(repoRoot, "x/ui/dialog.ts")}`,
+        selectPath: `/@fs${path.join(repoRoot, "x/ui/select.ts")}`,
+      },
+    );
+
+    // 9a. Controlled input preserves caret position when typing in the middle
+    await page.evaluate(() => {
+      const input = document.getElementById("caret-input");
+      input.focus();
+      input.setSelectionRange(2, 2);
+    });
+    await page.keyboard.type("X");
+    const caretState = await page.evaluate(() => {
+      const input = document.getElementById("caret-input");
+      return {
+        value: input.value,
+        start: input.selectionStart,
+        end: input.selectionEnd,
+      };
+    });
+    assert.deepEqual(caretState, { value: "heXllo", start: 3, end: 3 });
+
+    // 9b. Select near viewport bottom flips upward based on real getBoundingClientRect
+    const bottomTrigger = page.locator('button[aria-label="Bottom Select"]');
+    await bottomTrigger.click();
+    await page.waitForSelector('[role="listbox"]');
+    const flipGeom = await page.evaluate(() => {
+      const trigger = document.querySelector('button[aria-label="Bottom Select"]');
+      const menu = document.querySelector('[role="listbox"]');
+      const t = trigger.getBoundingClientRect();
+      const m = menu.getBoundingClientRect();
+      return {
+        menuTop: m.top,
+        menuBottom: m.bottom,
+        triggerTop: t.top,
+      };
+    });
+    assert.equal(
+      flipGeom.menuBottom <= flipGeom.triggerTop + 2 && flipGeom.menuTop < flipGeom.triggerTop,
+      true,
+      `Expected bottom Select menu to flip above trigger, got ${JSON.stringify(flipGeom)}`,
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForSelector('[role="listbox"]', { state: "detached" });
+
+    // 9c. Dialog + inner Select: real Escape closes LIFO and restores focus to dialog trigger
+    const openDialogBtn = page.locator("#open-nested-dialog");
+    await openDialogBtn.focus();
+    await openDialogBtn.click();
+    await page.waitForSelector("#nested-dialog-body");
+
+    await page.locator('button[aria-label="Inner Select"]').click();
+    await page.waitForSelector('[role="listbox"]');
+
+    // First Escape closes only the inner Select; Dialog remains open
+    await page.keyboard.press("Escape");
+    await page.waitForSelector('[role="listbox"]', { state: "detached" });
+    assert.equal(await page.locator("#nested-dialog-body").isVisible(), true);
+
+    // Second Escape closes the Dialog and restores focus to #open-nested-dialog
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#nested-dialog-body", { state: "detached" });
+    const activeId = await page.evaluate(() => document.activeElement?.id ?? "");
+    assert.equal(activeId, "open-nested-dialog");
+
+    await page.evaluate(() => window.__cleanupBrowserSemantics?.());
+
+    // 10. Zero console or page errors
     assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join("; ")}`);
 
-    console.log("E2E PASSED: SVG, IPC race abort, error retry, Esc modal defer cleanup, CRUD, Router, Chromium hardening (B05/B08/B09/B10/B11), 0 console errors.");
+    console.log("E2E PASSED: SVG, IPC race abort, error retry, Esc modal defer cleanup, CRUD, Router, Chromium hardening (B05/B08/B09/B10/B11), caret/Select flip/Dialog LIFO focus, 0 console errors.");
   } finally {
     if (browser) await browser.close();
     await server.close();
