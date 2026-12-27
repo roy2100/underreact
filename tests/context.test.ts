@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRootContext } from "../src/context";
+import { createRootContext, flushContextMounts } from "../src/context";
 import { signal } from "../src/signal";
 
 describe("context", () => {
@@ -195,5 +195,58 @@ describe("context", () => {
     expect(res.data.get()).toBe("v2");
 
     ctx.dispose();
+  });
+
+  it("handles synchronous resource throw, non-Error rejection, and late onMount / disposed calls", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ctx = createRootContext();
+
+    // Synchronous throw inside fetcher sets err and clears loading
+    const syncErrRes = ctx.resource(null, () => {
+      throw "sync-failure";
+    });
+    expect(syncErrRes.loading.get()).toBe(false);
+    expect(syncErrRes.err.get()?.message).toBe("sync-failure");
+
+    // Non-Error async rejection wraps in Error
+    const asyncErrRes = ctx.resource(null, () => Promise.reject("async-failure"));
+    await Promise.resolve();
+    expect(asyncErrRes.loading.get()).toBe(false);
+    expect(asyncErrRes.err.get()?.message).toBe("async-failure");
+
+    // onMount without ErrorBoundary logs error instead of crashing mount
+    let mountedRuns = 0;
+    ctx.onMount(() => {
+      mountedRuns += 1;
+      throw new Error("unhandled-mount-err");
+    });
+    flushContextMounts(ctx);
+    expect(mountedRuns).toBe(1);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+
+    // Registering onMount AFTER already mounted runs immediately (and isolates errors)
+    ctx.onMount(() => {
+      mountedRuns += 1;
+      throw new Error("late-mount-err");
+    });
+    expect(mountedRuns).toBe(2);
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+
+    // Late watch/onMount on disposed context are safe no-ops
+    const a = signal(1);
+    let watched = 0;
+    ctx.dispose();
+    const stop = ctx.watch(a, () => {
+      watched += 1;
+    }, { immediate: true });
+    stop();
+    ctx.onMount(() => {
+      mountedRuns += 1;
+    });
+    a.set(2);
+    expect(watched).toBe(0);
+    expect(mountedRuns).toBe(2);
+
+    errorSpy.mockRestore();
   });
 });
