@@ -9,6 +9,8 @@ export default defineConfig({
       "underreact/x/ui/tabs": path.resolve(import.meta.dirname, "x/ui/tabs.ts"),
       "underreact/x/ui/select": path.resolve(import.meta.dirname, "x/ui/select.ts"),
       "underreact/x/icon": path.resolve(import.meta.dirname, "x/icon/lucide.ts"),
+      "underreact/x/context": path.resolve(import.meta.dirname, "x/context.ts"),
+      "underreact/x/testing": path.resolve(import.meta.dirname, "x/testing.ts"),
       "underreact/jsx-dev-runtime": path.resolve(import.meta.dirname, "src/jsx-dev-runtime.ts"),
       "underreact/jsx-runtime": path.resolve(import.meta.dirname, "src/jsx-runtime.ts"),
       "underreact": path.resolve(import.meta.dirname, "src/index.ts"),

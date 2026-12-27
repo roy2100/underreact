@@ -9,6 +9,8 @@
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
     "./x/icon": "./x/icon/lucide.ts",
+    "./x/context": "./x/context.ts",
+    "./x/testing": "./x/testing.ts",
     "./x/ui/portal": "./x/ui/portal.ts",
     "./x/ui/dialog": "./x/ui/dialog.ts",
     "./x/ui/tabs": "./x/ui/tabs.ts",

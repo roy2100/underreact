@@ -324,4 +324,102 @@ describe("check-underreact static JSX guardrail", () => {
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].rule).toBe("bare-signal-read-in-jsx");
   });
+
+  it("flags unitless numeric style props while allowing 0, unitless CSS props, and CSS vars", () => {
+    const sample = `
+      function Styled({ mobile }: { mobile: boolean }) {
+        return (
+          <div
+            style={{
+              marginBottom: 4,
+              width: mobile ? 320 : "100%",
+              margin: 0,
+              flex: 1,
+              opacity: 0.5,
+              zIndex: 10,
+              lineHeight: 1.5,
+              "--cols": 3,
+              padding: "8px",
+            }}
+          >
+            <span style={() => ({ gap: 8, fontWeight: 600 })} />
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Style.tsx");
+    expect(diagnostics).toHaveLength(3);
+    expect(diagnostics.every((d) => d.rule === "numeric-style-unit")).toBe(true);
+    expect(diagnostics.map((d) => d.snippet)).toEqual([
+      "marginBottom: 4",
+      "width: 320",
+      "gap: 8",
+    ]);
+  });
+
+  it("flags onChange on text inputs and textareas without flagging checkbox/select/custom components", () => {
+    const sample = `
+      function Form() {
+        return (
+          <div>
+            <input onChange={() => {}} />
+            <input type="search" onChange={() => {}} />
+            <textarea onChange={() => {}} />
+            <input type="checkbox" onChange={() => {}} />
+            <input type="radio" onChange={() => {}} />
+            <select onChange={() => {}} />
+            <CustomInput onChange={() => {}} />
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Form.tsx");
+    expect(diagnostics).toHaveLength(3);
+    expect(diagnostics.every((d) => d.rule === "text-input-onchange")).toBe(true);
+  });
+
+  it("flags camelCase SVG attributes on intrinsic SVG tags without flagging Icon components", () => {
+    const sample = `
+      function Graphic() {
+        return (
+          <div>
+            <Icon strokeWidth={2} />
+            <svg viewBox="0 0 24 24">
+              <path d="M0 0" strokeWidth={2} strokeLinecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Svg.tsx");
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics.every((d) => d.rule === "svg-camelcase-attr")).toBe(true);
+    expect(diagnostics.map((d) => d.snippet)).toEqual([
+      "strokeWidth={2}",
+      'strokeLinecap="round"',
+    ]);
+  });
+
+  it("flags React leftover props (dangerouslySetInnerHTML, defaultValue, defaultChecked) on intrinsic tags", () => {
+    const sample = `
+      function Legacy() {
+        return (
+          <div>
+            <div dangerouslySetInnerHTML={{ __html: "<p>hi</p>" }} />
+            <input defaultValue="abc" />
+            <input type="checkbox" defaultChecked />
+            <label htmlFor="x">ok</label>
+            <MyField defaultValue="ok-on-component" />
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "Legacy.tsx");
+    expect(diagnostics).toHaveLength(3);
+    expect(diagnostics.every((d) => d.rule === "react-leftover-prop")).toBe(true);
+  });
 });

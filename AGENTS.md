@@ -26,6 +26,11 @@
 
 ## Official Extensions (`x/` — Zero Runtime Dependencies)
 
+- **`underreact/x/context`** (`x/context.ts`):
+  - `createContextKey<T>(name, defaultValue?)`, `provide(ctx, key, val)`, `inject(ctx, key)`, `injectOptional(ctx, key)` -> Go-style dependency passing along `ctx.parent` (backed by `WeakMap`, zero Provider wrappers).
+  - `fromExternal(ctx, subscribe, getSnapshot)` -> bridges external subscribe/snapshot stores into a `ReadonlySignal<T>` with automatic `ctx.defer` cleanup.
+- **`underreact/x/testing`** (`x/testing.ts`):
+  - `render(ui, { container?, baseElement?, setup? })`, `renderHook(fn)`, and `cleanup()` -> zero-dependency test harness compatible with native DOM queries or `@testing-library/dom`.
 - **`underreact/x/icon`** (`x/icon/lucide.ts`):
   - `<Icon icon={Search} size={18} strokeWidth={2} />` -> structural `IconNode` adapter compatible with `lucide` icon exports (zero dependency on `lucide`; supports reactive `MaybeReactive` props).
 - **`underreact/x/ui/*`** (headless, unstyled primitives using `data-state` & WAI-ARIA):
@@ -67,6 +72,8 @@ Copy `underreact/src/` into `src/vendor/underreact/` (and optionally `underreact
     "jsx": "react-jsx",
     "jsxImportSource": "underreact",
     "paths": {
+      "underreact/x/context": ["./src/vendor/underreact/x/context.ts"],
+      "underreact/x/testing": ["./src/vendor/underreact/x/testing.ts"],
       "underreact/x/icon": ["./src/vendor/underreact/x/icon/lucide.ts"],
       "underreact/x/ui/portal": ["./src/vendor/underreact/x/ui/portal.ts"],
       "underreact/x/ui/dialog": ["./src/vendor/underreact/x/ui/dialog.ts"],
@@ -84,6 +91,8 @@ Copy `underreact/src/` into `src/vendor/underreact/` (and optionally `underreact
 ```ts
 resolve: {
   alias: {
+    "underreact/x/context": path.resolve(import.meta.dirname, "src/vendor/underreact/x/context.ts"),
+    "underreact/x/testing": path.resolve(import.meta.dirname, "src/vendor/underreact/x/testing.ts"),
     "underreact/x/icon": path.resolve(import.meta.dirname, "src/vendor/underreact/x/icon/lucide.ts"),
     "underreact/x/ui/portal": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/portal.ts"),
     "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/dialog.ts"),

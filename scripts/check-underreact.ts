@@ -5,7 +5,158 @@ import ts from "typescript";
 export type RuleId =
   | "bare-signal-read-in-jsx"
   | "state-in-reactive-thunk"
-  | "write-in-computed";
+  | "write-in-computed"
+  | "numeric-style-unit"
+  | "text-input-onchange"
+  | "svg-camelcase-attr"
+  | "react-leftover-prop";
+
+const UNITLESS_CSS_PROPS = new Set([
+  "animationIterationCount",
+  "aspectRatio",
+  "borderImageOutset",
+  "borderImageSlice",
+  "borderImageWidth",
+  "boxFlex",
+  "boxFlexGroup",
+  "boxOrdinalGroup",
+  "columnCount",
+  "columns",
+  "flex",
+  "flexGrow",
+  "flexPositive",
+  "flexShrink",
+  "flexNegative",
+  "flexOrder",
+  "gridArea",
+  "gridRow",
+  "gridRowEnd",
+  "gridRowSpan",
+  "gridRowStart",
+  "gridColumn",
+  "gridColumnEnd",
+  "gridColumnSpan",
+  "gridColumnStart",
+  "fontWeight",
+  "lineClamp",
+  "lineHeight",
+  "opacity",
+  "order",
+  "orphans",
+  "scale",
+  "tabSize",
+  "widows",
+  "zIndex",
+  "zoom",
+  "fillOpacity",
+  "floodOpacity",
+  "stopOpacity",
+  "strokeDasharray",
+  "strokeDashoffset",
+  "strokeMiterlimit",
+  "strokeOpacity",
+  "strokeWidth",
+]);
+
+const TEXT_INPUT_TYPES = new Set([
+  "text",
+  "search",
+  "email",
+  "password",
+  "url",
+  "tel",
+  "number",
+]);
+
+const SVG_TAGS = new Set([
+  "svg",
+  "path",
+  "circle",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "ellipse",
+  "g",
+  "text",
+  "tspan",
+  "defs",
+  "use",
+  "clipPath",
+  "mask",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "pattern",
+  "marker",
+  "symbol",
+  "foreignObject",
+  "image",
+  "filter",
+]);
+
+const SVG_CAMELCASE_ATTRS = new Map<string, string>([
+  ["strokeWidth", "stroke-width"],
+  ["strokeLinecap", "stroke-linecap"],
+  ["strokeLinejoin", "stroke-linejoin"],
+  ["strokeDasharray", "stroke-dasharray"],
+  ["strokeDashoffset", "stroke-dashoffset"],
+  ["strokeMiterlimit", "stroke-miterlimit"],
+  ["strokeOpacity", "stroke-opacity"],
+  ["fillOpacity", "fill-opacity"],
+  ["fillRule", "fill-rule"],
+  ["clipRule", "clip-rule"],
+  ["clipPath", "clip-path"],
+  ["textAnchor", "text-anchor"],
+  ["dominantBaseline", "dominant-baseline"],
+  ["alignmentBaseline", "alignment-baseline"],
+  ["fontFamily", "font-family"],
+  ["fontSize", "font-size"],
+  ["fontWeight", "font-weight"],
+  ["letterSpacing", "letter-spacing"],
+  ["stopColor", "stop-color"],
+  ["stopOpacity", "stop-opacity"],
+  ["vectorEffect", "vector-effect"],
+  ["shapeRendering", "shape-rendering"],
+  ["pointerEvents", "pointer-events"],
+  ["markerStart", "marker-start"],
+  ["markerMid", "marker-mid"],
+  ["markerEnd", "marker-end"],
+]);
+
+const REACT_LEFTOVER_PROPS = new Map<string, string>([
+  ["dangerouslySetInnerHTML", "Use `innerHTML` instead of React's `dangerouslySetInnerHTML`."],
+  ["defaultValue", "Use `value` instead of React's `defaultValue`."],
+  ["defaultChecked", "Use `checked` instead of React's `defaultChecked`."],
+]);
+
+function isIntrinsicTagName(tagName: string): boolean {
+  return /^[a-z]/.test(tagName);
+}
+
+function getNonZeroNumericLiteral(expr: ts.Expression): string | null {
+  const unwrapped = unwrapParens(expr);
+  if (ts.isNumericLiteral(unwrapped)) {
+    return Number(unwrapped.text) === 0 ? null : unwrapped.text;
+  }
+  if (
+    ts.isPrefixUnaryExpression(unwrapped) &&
+    (unwrapped.operator === ts.SyntaxKind.MinusToken ||
+      unwrapped.operator === ts.SyntaxKind.PlusToken) &&
+    ts.isNumericLiteral(unwrapped.operand)
+  ) {
+    return Number(unwrapped.operand.text) === 0
+      ? null
+      : `${unwrapped.operator === ts.SyntaxKind.MinusToken ? "-" : "+"}${unwrapped.operand.text}`;
+  }
+  return null;
+}
+
+function getPropertyNameText(name: ts.PropertyName, sourceFile: ts.SourceFile): string | null {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name)) return name.text;
+  if (ts.isComputedPropertyName(name)) return null;
+  return name.getText(sourceFile);
+}
 
 export interface Diagnostic {
   rule: RuleId;
@@ -369,6 +520,133 @@ export function checkSource(src: string, file = "<memory>.tsx"): Diagnostic[] {
         return true;
       }
       return false;
+    }
+
+    function scanStyleValueForNumericUnit(propName: string, valueExpr: ts.Expression): void {
+      const unwrapped = unwrapParens(valueExpr);
+      const literal = getNonZeroNumericLiteral(unwrapped);
+      if (literal !== null) {
+        report(
+          "numeric-style-unit",
+          unwrapped,
+          `${propName}: ${literal}`,
+          `Numeric style value \`${propName}: ${literal}\` has no implicit \`px\` unit in underreact. Use a string with explicit units (e.g. \`"${literal}px"\`).`,
+        );
+        return;
+      }
+      if (ts.isConditionalExpression(unwrapped)) {
+        scanStyleValueForNumericUnit(propName, unwrapped.whenTrue);
+        scanStyleValueForNumericUnit(propName, unwrapped.whenFalse);
+      }
+    }
+
+    function scanStyleObjectLiteral(obj: ts.ObjectLiteralExpression): void {
+      for (const prop of obj.properties) {
+        if (!ts.isPropertyAssignment(prop)) continue;
+        const propName = getPropertyNameText(prop.name, sourceFile);
+        if (!propName || propName.startsWith("--") || UNITLESS_CSS_PROPS.has(propName)) {
+          continue;
+        }
+        scanStyleValueForNumericUnit(propName, prop.initializer);
+      }
+    }
+
+    function scanStyleExpr(expr: ts.Expression): void {
+      const unwrapped = unwrapParens(expr);
+      if (ts.isObjectLiteralExpression(unwrapped)) {
+        scanStyleObjectLiteral(unwrapped);
+        return;
+      }
+      if (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) {
+        if (!ts.isBlock(unwrapped.body)) {
+          scanStyleExpr(unwrapped.body);
+        }
+        return;
+      }
+      if (ts.isConditionalExpression(unwrapped)) {
+        scanStyleExpr(unwrapped.whenTrue);
+        scanStyleExpr(unwrapped.whenFalse);
+      }
+    }
+
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tagName = node.tagName.getText(sourceFile);
+      if (isIntrinsicTagName(tagName)) {
+        const isSvgTag = SVG_TAGS.has(tagName);
+        let inputType: string | "dynamic" | null = null;
+        if (tagName === "input") {
+          for (const prop of node.attributes.properties) {
+            if (!ts.isJsxAttribute(prop) || prop.name.getText(sourceFile) !== "type") {
+              continue;
+            }
+            if (!prop.initializer) {
+              inputType = null;
+            } else if (ts.isStringLiteral(prop.initializer)) {
+              inputType = prop.initializer.text.toLowerCase();
+            } else if (
+              ts.isJsxExpression(prop.initializer) &&
+              prop.initializer.expression &&
+              ts.isStringLiteral(unwrapParens(prop.initializer.expression))
+            ) {
+              inputType = (unwrapParens(prop.initializer.expression) as ts.StringLiteral).text.toLowerCase();
+            } else {
+              inputType = "dynamic";
+            }
+          }
+        }
+
+        for (const prop of node.attributes.properties) {
+          if (!ts.isJsxAttribute(prop)) continue;
+          const attrName = prop.name.getText(sourceFile);
+
+          const leftoverMsg = REACT_LEFTOVER_PROPS.get(attrName);
+          if (leftoverMsg) {
+            report(
+              "react-leftover-prop",
+              prop.name,
+              prop.getText(sourceFile).trim(),
+              leftoverMsg,
+            );
+          }
+
+          if (isSvgTag) {
+            const kebab = SVG_CAMELCASE_ATTRS.get(attrName);
+            if (kebab) {
+              report(
+                "svg-camelcase-attr",
+                prop.name,
+                prop.getText(sourceFile).trim(),
+                `SVG attribute \`${attrName}\` is React camelCase and will be ignored by the DOM. Use \`${kebab}\` instead.`,
+              );
+            }
+          }
+
+          if (attrName === "onChange") {
+            if (
+              tagName === "textarea" ||
+              (tagName === "input" &&
+                inputType !== "dynamic" &&
+                (inputType === null || TEXT_INPUT_TYPES.has(inputType)))
+            ) {
+              report(
+                "text-input-onchange",
+                prop.name,
+                prop.getText(sourceFile).trim(),
+                `Use \`onInput\` instead of \`onChange\` for live text updates on \`<${tagName}>\` (\`onChange\` only fires on blur).`,
+              );
+            }
+          }
+
+          if (
+            attrName === "style" &&
+            prop.initializer &&
+            ts.isJsxExpression(prop.initializer) &&
+            prop.initializer.expression
+          ) {
+            scanStyleExpr(prop.initializer.expression);
+          }
+        }
+      }
     }
 
     if (ts.isJsxExpression(node) && node.expression) {

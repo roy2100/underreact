@@ -16,6 +16,7 @@ export interface Resource<T> {
 }
 
 export interface Context {
+  readonly parent: Context | null;
   readonly signal: AbortSignal;
   defer(fn: () => void): void;
   onMount(fn: () => void): void;
@@ -44,7 +45,7 @@ function runSafely(fn: () => void, label: string): void {
 
 class ContextImpl implements Context {
   private readonly controller = new AbortController();
-  private readonly parent: ContextImpl | null;
+  readonly parent: ContextImpl | null;
   private readonly children = new Set<ContextImpl>();
   private readonly defers: Array<() => void> = [];
   private readonly mountCallbacks: Array<() => void> = [];
