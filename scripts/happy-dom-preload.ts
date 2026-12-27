@@ -35,12 +35,22 @@ const DOM_GLOBALS = [
   "NodeFilter",
 ] as const;
 
-for (const key of DOM_GLOBALS) {
+const registerGlobal = (key: string): void => {
   if (win[key] !== undefined) {
     Object.defineProperty(globalThis, key, {
       value: win[key],
       configurable: true,
       writable: true,
     });
+  }
+};
+
+for (const key of DOM_GLOBALS) {
+  registerGlobal(key);
+}
+
+for (const key of Object.getOwnPropertyNames(win)) {
+  if (/^(HTML|SVG).*Element$/.test(key) && !(key in globalThis)) {
+    registerGlobal(key);
   }
 }
