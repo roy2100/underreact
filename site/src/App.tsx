@@ -5,7 +5,7 @@ import { HeroDemo } from "./demos/HeroDemo";
 import { UiShowcase } from "./demos/UiShowcase";
 import { Quickstart } from "./demos/Quickstart";
 
-const INSTALL_CMD = "pnpm add github:roy2100/underreact";
+const INSTALL_CMD = "pnpm add github:roy2100/underreact#v1.0.0";
 const REPO_URL = "https://github.com/roy2100/underreact";
 
 const BENCHMARK_ROWS = [
@@ -95,7 +95,7 @@ export function App(_props: Record<string, never>, ctx: Context) {
         <div class="wrap topbar-inner">
           <a href="#" class="brand">
             <span>underreact</span>
-            <span class="brand-version">v0.3</span>
+            <span class="brand-version">v1.0</span>
           </a>
           <nav class="nav" aria-label="Primary">
             <a href="#ui">x/ui</a>
@@ -149,7 +149,7 @@ export function App(_props: Record<string, never>, ctx: Context) {
                   <div class="fact-label">core &amp; x/ extensions</div>
                 </div>
                 <div>
-                  <div class="fact-val">~2.1k LOC</div>
+                  <div class="fact-val">~2.4k LOC</div>
                   <div class="fact-label">auditable TypeScript</div>
                 </div>
               </div>
@@ -218,10 +218,11 @@ export function App(_props: Record<string, never>, ctx: Context) {
         <section id="install" class="section">
           <div class="wrap">
             <div class="section-head">
-              <h2>Vendor the source or install from GitHub</h2>
+              <h2>Vendor the source or pin a GitHub tag</h2>
               <p>
-                Standard TypeScript <code>jsx: "react-jsx"</code> with no custom compiler plugin.
-                Pick the setup that fits your build.
+                TS-source-only and intentionally not published to npm (<code>"private": true</code>)
+                to avoid registry supply-chain risk. Standard TypeScript <code>jsx: "react-jsx"</code> with
+                no custom compiler plugin.
               </p>
             </div>
             <Quickstart />
@@ -250,6 +251,7 @@ export function App(_props: Record<string, never>, ctx: Context) {
               <aside class="nongoals">
                 <h3>Explicit non-goals</h3>
                 <ul>
+                  <li>No npm registry distribution (TS-source-only; vendor or pin a Git tag to avoid supply-chain risk).</li>
                   <li>No SSR, hydration, or React Server Components (client-side apps only).</li>
                   <li>No Virtual DOM or concurrent time-slicing scheduler.</li>
                   <li>No custom compiler plugins, macros, or DSLs.</li>
