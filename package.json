@@ -21,7 +21,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "bun test --preload ./scripts/happy-dom-preload.ts --coverage tests x",
-    "test:e2e": "node examples/desktop-demo/e2e.mjs",
+    "test:e2e": "node examples/desktop-demo/e2e.mjs && node scripts/adversarial-e2e.mjs",
     "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src examples/mini-airtable site/src",
     "dev:airtable": "vite examples/mini-airtable",
     "bench:airtable": "node examples/mini-airtable/bench.mjs",
