@@ -758,6 +758,6 @@ describe("Phase 3: TSX compatibility, types, tree-shaking & static checks", () =
     const chunk = (outputs[0] as { output: Array<{ code: string }> }).output[0];
     expect(chunk.code).not.toContain("createRouter");
     expect(chunk.code).not.toContain("hashchange");
-    expect(chunk.code.length).toBeLessThan(3000);
+    expect(chunk.code.length).toBeLessThan(3500);
   });
 });

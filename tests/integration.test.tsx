@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { For, mount, signal, type Context } from "underreact";
+import { ErrorBoundary, For, mount, signal, type Context } from "underreact";
 
 describe("integration: full component tree lifecycle without leaks", () => {
   it("cleans up all nested listeners, watchers, resources, and list items on unmount", async () => {
@@ -90,6 +90,79 @@ describe("integration: full component tree lifecycle without leaks", () => {
     items.set([{ id: 3, title: "Three" }]);
     expect(container.innerHTML).toBe("");
 
+    container.remove();
+  });
+
+  it("ctx.watch with flush: 'post' observes updated DOM synchronously after <For> updates", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+
+    const items = signal(["a", "b"]);
+    const observedCounts: number[] = [];
+    const observedConnected: boolean[] = [];
+
+    function List(_props: Record<string, never>, ctx: Context) {
+      let ulEl: HTMLUListElement | null = null;
+      const measure = () => {
+        observedConnected.push(Boolean(ulEl?.isConnected));
+        observedCounts.push(ulEl?.children.length ?? -1);
+      };
+
+      // Pair ctx.onMount for initial DOM read with flush: "post" for reactive updates.
+      ctx.onMount(measure);
+      ctx.watch(items, measure, { flush: "post" });
+
+      return (
+        <ul ref={(el) => { ulEl = el; }}>
+          <For each={items} key={(it) => it}>
+            {(it) => <li>{it}</li>}
+          </For>
+        </ul>
+      );
+    }
+
+    const unmount = mount(container, List);
+    expect(observedConnected).toEqual([true]);
+    expect(observedCounts).toEqual([2]);
+
+    items.set(["a", "b", "c", "d"]);
+    expect(observedConnected).toEqual([true, true]);
+    expect(observedCounts).toEqual([2, 4]);
+
+    unmount();
+    container.remove();
+  });
+
+  it("routes errors in flush: 'post' watchers to ErrorBoundary", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+
+    const trigger = signal(false);
+
+    function Boom(_props: Record<string, never>, ctx: Context) {
+      ctx.watch(
+        trigger,
+        (on) => {
+          if (on) throw new Error("post-watch-boom");
+        },
+        { flush: "post" },
+      );
+      return <div class="ok">{() => (trigger.get() ? "on" : "off")}</div>;
+    }
+
+    const unmount = mount(
+      container,
+      <ErrorBoundary fallback={(err) => <div class="err">{String(err)}</div>}>
+        <Boom />
+      </ErrorBoundary>,
+    );
+
+    expect(container.querySelector(".ok")?.textContent).toBe("off");
+
+    trigger.set(true);
+    expect(container.querySelector(".err")?.textContent).toContain("post-watch-boom");
+
+    unmount();
     container.remove();
   });
 });

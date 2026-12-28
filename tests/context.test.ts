@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRootContext, flushContextMounts } from "../src/context";
-import { signal } from "../src/signal";
+import { batch, signal } from "../src/signal";
 
 describe("context", () => {
   it("runs defer callbacks in LIFO order and is idempotent", () => {
@@ -283,5 +283,80 @@ describe("context", () => {
 
     warnSpy.mockRestore();
     errorSpy.mockRestore();
+  });
+
+  it("watch with flush: 'post' runs after all sync watchers even when registered first", () => {
+    const ctx = createRootContext();
+    const a = signal(1);
+    const b = signal("x");
+    const log: string[] = [];
+
+    // Register post watchers BEFORE sync watchers
+    ctx.watch(
+      a,
+      (v) => {
+        log.push(`post-a1:${v}`);
+        if (v === 2) b.set("y");
+      },
+      { flush: "post" },
+    );
+    ctx.watch(
+      a,
+      (v) => {
+        log.push(`post-a2:${v},b=${b.peek()}`);
+      },
+      { flush: "post" },
+    );
+    ctx.watch(a, (v) => log.push(`sync-a:${v}`));
+    ctx.watch(b, (v) => log.push(`sync-b:${v}`));
+
+    a.set(2);
+
+    // sync-a runs first, then post-a1 writes b="y", so sync-b must drain
+    // BEFORE post-a2 runs!
+    expect(log).toEqual([
+      "sync-a:2",
+      "post-a1:2",
+      "sync-b:y",
+      "post-a2:2,b=y",
+    ]);
+
+    ctx.dispose();
+  });
+
+  it("watch with flush: 'post' coalesces inside batch() and supports immediate: true synchronously", () => {
+    const ctx = createRootContext();
+    const count = signal(10);
+    const log: string[] = [];
+
+    ctx.watch(count, (v) => log.push(`post:${v}`), { immediate: true, flush: "post" });
+    ctx.watch(count, (v) => log.push(`sync:${v}`));
+
+    expect(log).toEqual(["post:10"]);
+
+    batch(() => {
+      count.set(11);
+      count.set(12);
+      expect(log).toEqual(["post:10"]);
+    });
+
+    expect(log).toEqual(["post:10", "sync:12", "post:12"]);
+    ctx.dispose();
+  });
+
+  it("detects infinite reactive cycles involving flush: 'post' watchers", () => {
+    const ctx = createRootContext();
+    const count = signal(0);
+
+    ctx.watch(
+      count,
+      (v) => {
+        count.set(v + 1);
+      },
+      { flush: "post" },
+    );
+
+    expect(() => count.set(1)).toThrow(/infinite reactive update cycle/);
+    ctx.dispose();
   });
 });
