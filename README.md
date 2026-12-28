@@ -19,7 +19,7 @@ Copy `src/` into your project's `src/vendor/underreact/` and configure aliases i
 ### Option B: Pin directly from GitHub (git tag / commit SHA)
 
 ```bash
-pnpm add github:roy2100/underreact#v1.2.0
+pnpm add github:roy2100/underreact#v1.3.0
 ```
 
 Configure `tsconfig.json`:
