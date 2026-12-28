@@ -19,7 +19,7 @@ Copy `src/` into your project's `src/vendor/underreact/` (and optionally `x/` in
 ### Option B: Pin directly from GitHub (git tag / commit SHA)
 
 ```bash
-pnpm add github:roy2100/underreact#v1.3.1
+pnpm add github:roy2100/underreact#v1.3.2
 ```
 
 Configure `tsconfig.json`:
