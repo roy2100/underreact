@@ -422,4 +422,38 @@ describe("check-underreact static JSX guardrail", () => {
     expect(diagnostics).toHaveLength(3);
     expect(diagnostics.every((d) => d.rule === "react-leftover-prop")).toBe(true);
   });
+
+  it("flags <For> wrapped in a reactive thunk that also reads the same array signal", () => {
+    const sample = `
+      function Bad({ items }: { items: Signal<Item[]> }) {
+        return (
+          <div>
+            {() => {
+              const list = items.get();
+              if (list.length === 0) return <Empty />;
+              return <For each={items} key={(x) => x.id}>{(it) => <Row item={it} />}</For>;
+            }}
+            {() => (items.get().length > 0 ? <For each={items} key={(x) => x.id}>{(it) => <Row item={it} />}</For> : null)}
+            {() => {
+              const list = items.get();
+              return <For each={list} key={(x) => x.id}>{(it) => <Row item={it} />}</For>;
+            }}
+          </div>
+        );
+      }
+      function Good({ items, show }: { items: Signal<Item[]>; show: Signal<boolean> }) {
+        const hasItems = computed(() => items.get().length > 0);
+        return (
+          <div>
+            {() => (hasItems.get() ? <For each={items} key={(x) => x.id}>{(it) => <Row item={it} />}</For> : <Empty />)}
+            {() => (show.get() ? <For each={items} key={(x) => x.id}>{(it) => <Row item={it} />}</For> : null)}
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "ForGuard.tsx");
+    expect(diagnostics).toHaveLength(3);
+    expect(diagnostics.every((d) => d.rule === "for-in-signal-thunk")).toBe(true);
+  });
 });
