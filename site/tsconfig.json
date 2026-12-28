@@ -15,6 +15,7 @@
       "underreact/x/ui/dialog": ["../x/ui/dialog.ts"],
       "underreact/x/ui/tabs": ["../x/ui/tabs.ts"],
       "underreact/x/ui/select": ["../x/ui/select.ts"],
+      "underreact/x/ui/popover": ["../x/ui/popover.ts"],
       "underreact/jsx-runtime": ["../src/jsx-runtime.ts"],
       "underreact/jsx-dev-runtime": ["../src/jsx-dev-runtime.ts"],
       "underreact": ["../src/index.ts"]

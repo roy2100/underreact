@@ -19,6 +19,7 @@ resolve: {
   alias: {
     "underreact/x/icon": path.resolve(import.meta.dirname, "src/vendor/underreact/x/icon/lucide.ts"),
     "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/dialog.ts"),
+    "underreact/x/ui/popover": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/popover.ts"),
     "underreact/jsx-dev-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-dev-runtime.ts"),
     "underreact/jsx-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-runtime.ts"),
     "underreact": path.resolve(import.meta.dirname, "src/vendor/underreact/index.ts"),
@@ -34,6 +35,7 @@ resolve: {
     "paths": {
       "underreact/x/icon": ["./src/vendor/underreact/x/icon/lucide.ts"],
       "underreact/x/ui/dialog": ["./src/vendor/underreact/x/ui/dialog.ts"],
+      "underreact/x/ui/popover": ["./src/vendor/underreact/x/ui/popover.ts"],
       "underreact/jsx-runtime": ["./src/vendor/underreact/jsx-runtime.ts"],
       "underreact/jsx-dev-runtime": ["./src/vendor/underreact/jsx-dev-runtime.ts"],
       "underreact": ["./src/vendor/underreact/index.ts"]

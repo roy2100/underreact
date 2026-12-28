@@ -3,6 +3,7 @@ import { Icon } from "underreact/x/icon";
 import { AlertDialog, createConfirm, Dialog } from "underreact/x/ui/dialog";
 import { Tabs } from "underreact/x/ui/tabs";
 import { Select } from "underreact/x/ui/select";
+import { Popover } from "underreact/x/ui/popover";
 import { CheckIcon, ChevronDownIcon, XIcon } from "../icons";
 
 type RuntimeTarget = "wails" | "pwa" | "tauri";
@@ -23,8 +24,9 @@ const ROUTER_OPTIONS = [
 export function UiShowcase(_props: Record<string, never>, _ctx: Context) {
   const target = signal<RuntimeTarget>("wails");
   const routerMode = signal<string>("history");
+  const popoverOpen = signal(false);
   const dialogOpen = signal(false);
-  const lastEvent = signal("Interact with Tabs, Select, or Dialog to inspect behavior.");
+  const lastEvent = signal("Interact with Tabs, Select, Popover, or Dialog to inspect behavior.");
   const confirmCtrl = createConfirm<{ title: string; detail: string }>();
 
   const handleDestructiveAction = async () => {
@@ -86,6 +88,58 @@ export function UiShowcase(_props: Record<string, never>, _ctx: Context) {
             </div>
 
             <div>
+              <span class="field-label">underreact/x/ui/popover (viewport flip &amp; align + outside click + Escape)</span>
+              <Popover
+                open={popoverOpen}
+                onOpenChange={(next) => {
+                  popoverOpen.set(next);
+                  lastEvent.set(
+                    next
+                      ? "Opened Popover (anchored with viewport flip)."
+                      : "Closed Popover and restored focus to trigger.",
+                  );
+                }}
+                side="bottom"
+                align="start"
+                role="menu"
+                trigger="Quick actions"
+                triggerClass="btn"
+                contentClass="popover-content"
+              >
+                {({ close }) => (
+                  <div>
+                    <div class="popover-header">Workspace actions</div>
+                    <div class="popover-actions">
+                      <button
+                        type="button"
+                        class="popover-item"
+                        onClick={() => {
+                          target.set("wails");
+                          routerMode.set("history");
+                          lastEvent.set("Popover action: reset defaults.");
+                          close();
+                        }}
+                      >
+                        Reset defaults
+                      </button>
+                      <button
+                        type="button"
+                        class="popover-item"
+                        onClick={() => {
+                          close();
+                          dialogOpen.set(true);
+                          lastEvent.set("Popover action: opened Dialog.");
+                        }}
+                      >
+                        Open settings dialog…
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </Popover>
+            </div>
+
+            <div>
               <span class="field-label">underreact/x/ui/dialog (nested LIFO Escape + scroll lock + focus restore)</span>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 <button
@@ -119,10 +173,11 @@ export function UiShowcase(_props: Record<string, never>, _ctx: Context) {
           <pre class="status-log">
             {() =>
               [
-                `target:     "${target.get()}"`,
-                `routerMode: "${routerMode.get()}"`,
-                `dialogOpen: ${dialogOpen.get()}`,
-                `alertOpen:  ${confirmCtrl.current.get() !== null}`,
+                `target:      "${target.get()}"`,
+                `routerMode:  "${routerMode.get()}"`,
+                `popoverOpen: ${popoverOpen.get()}`,
+                `dialogOpen:  ${dialogOpen.get()}`,
+                `alertOpen:   ${confirmCtrl.current.get() !== null}`,
                 ``,
                 `lastEvent:`,
                 `  ${lastEvent.get()}`,

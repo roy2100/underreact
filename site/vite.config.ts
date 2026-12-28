@@ -12,6 +12,7 @@ export default defineConfig({
       "underreact/x/ui/dialog": path.join(root, "x/ui/dialog.ts"),
       "underreact/x/ui/tabs": path.join(root, "x/ui/tabs.ts"),
       "underreact/x/ui/select": path.join(root, "x/ui/select.ts"),
+      "underreact/x/ui/popover": path.join(root, "x/ui/popover.ts"),
       "underreact/jsx-dev-runtime": path.join(root, "src/jsx-dev-runtime.ts"),
       "underreact/jsx-runtime": path.join(root, "src/jsx-runtime.ts"),
       "underreact": path.join(root, "src/index.ts"),

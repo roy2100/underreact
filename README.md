@@ -69,6 +69,19 @@ function Counter(_props: Record<string, never>, ctx: Context) {
 mount(document.getElementById("app")!, Counter);
 ```
 
+## Official Extensions (`x/`)
+
+Zero-dependency opt-in modules modeled after Go's `x/` packages — import via subpath exports or vendor individual files:
+
+- **`underreact/x/context`**: `createContextKey`, `provide`, `inject`, `injectOptional`, and `fromExternal` (external store bridge).
+- **`underreact/x/testing`**: zero-dependency `render`, `renderHook`, and `cleanup` test harness.
+- **`underreact/x/icon`**: `<Icon />` structural adapter compatible with `lucide` icon exports.
+- **`underreact/x/ui/portal`**: `Portal`, `bindPortal`, reference-counted `lockBodyScroll()`, and LIFO `pushEscapeHandler()`.
+- **`underreact/x/ui/dialog`**: `Dialog`, `AlertDialog`, and promise-based `createConfirm<T>()`.
+- **`underreact/x/ui/tabs`**: `Tabs` with roving focus and keyboard navigation.
+- **`underreact/x/ui/select`**: `Select` with viewport-aware flip positioning and keyboard navigation.
+- **`underreact/x/ui/popover`**: `Popover` with controlled/uncontrolled state, viewport-aware flip & align positioning, outside-click dismissal, and LIFO Escape.
+
 ## Why underreact vs. React
 
 ### Framework Footprint & Architecture
@@ -112,6 +125,7 @@ For a deeper architectural comparison against **React 18, Vue 3, and SolidJS** (
 pnpm install
 pnpm run typecheck          # tsc --noEmit (core + examples + site)
 pnpm test                   # vitest run
+pnpm run test:coverage      # vitest run --coverage (v8 thresholds enforced in CI)
 pnpm run check:jsx          # AST check for bare .get() in JSX
 pnpm run test:e2e           # Playwright E2E against vite dev
 pnpm run verify             # run all checks above
