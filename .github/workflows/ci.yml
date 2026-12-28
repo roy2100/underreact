@@ -26,8 +26,8 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Unit & integration tests
-        run: pnpm test
+      - name: Unit & integration tests (with coverage)
+        run: pnpm run test:coverage
 
       - name: Static JSX guardrail check
         run: pnpm run check:jsx

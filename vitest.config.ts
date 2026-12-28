@@ -20,5 +20,21 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["tests/**/*.test.{ts,tsx}", "x/**/*.test.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}", "x/**/*.{ts,tsx}"],
+      exclude: [
+        "**/*.test.{ts,tsx}",
+        "src/index.ts",
+        "src/jsx-dev-runtime.ts",
+        "src/jsx-types.ts",
+      ],
+      thresholds: {
+        lines: 90,
+        functions: 85,
+        branches: 80,
+        statements: 90,
+      },
+    },
   },
 });

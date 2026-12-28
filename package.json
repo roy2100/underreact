@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit && tsc -p examples/bun-minimal/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "bun test --preload ./scripts/happy-dom-preload.ts --coverage tests x",
+    "test:coverage": "vitest run --coverage",
     "test:e2e": "node examples/desktop-demo/e2e.mjs && node scripts/adversarial-e2e.mjs",
     "check:jsx": "node scripts/check-underreact.ts src x tests examples/desktop-demo/src examples/bun-minimal/src examples/mini-airtable site/src",
     "dev:airtable": "vite examples/mini-airtable",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
     "typescript": "^5.9.3",

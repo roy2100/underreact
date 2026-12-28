@@ -1,5 +1,6 @@
 node_modules/
 dist/
+coverage/
 examples/*/dist/
 site/dist/
 .DS_Store
