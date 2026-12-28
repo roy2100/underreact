@@ -14,12 +14,12 @@ Go-style, zero-magic, zero-VDOM TSX frontend framework for client-side apps — 
 
 ### Option A: Vendor directly (recommended for Wails / Tauri & self-contained apps)
 
-Copy `src/` into your project's `src/vendor/underreact/` and configure aliases in `tsconfig.json` and `vite.config.ts` (see [AGENTS.md](./AGENTS.md)).
+Copy `src/` into your project's `src/vendor/underreact/` (and optionally `x/` into `src/vendor/underreact/x/` and `scripts/check-underreact.ts` into `scripts/`). Both `src/` and `x/` include their own self-contained `AGENTS.md` guides. Configure aliases in `tsconfig.json` and `vite.config.ts` (see [AGENTS.md](./AGENTS.md)).
 
 ### Option B: Pin directly from GitHub (git tag / commit SHA)
 
 ```bash
-pnpm add github:roy2100/underreact#v1.3.0
+pnpm add github:roy2100/underreact#v1.3.1
 ```
 
 Configure `tsconfig.json`:
