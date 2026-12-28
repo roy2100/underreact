@@ -460,4 +460,262 @@ describe("x/ui/popover", () => {
     unmount();
     container.remove();
   });
+
+  it("applies reactive contentStyle without clobbering positioning and positions on defaultOpen", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const width = signal("220px");
+
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList.contains("init-trigger")) {
+        return {
+          top: 100,
+          bottom: 130,
+          left: 200,
+          right: 280,
+          width: 80,
+          height: 30,
+          x: 200,
+          y: 100,
+          toJSON() {},
+        } as DOMRect;
+      }
+      if (this.hasAttribute("data-popover-content")) {
+        return {
+          top: 0,
+          bottom: 80,
+          left: 0,
+          right: 160,
+          width: 160,
+          height: 80,
+          x: 0,
+          y: 0,
+          toJSON() {},
+        } as DOMRect;
+      }
+      return origRect.call(this);
+    };
+
+    try {
+      const unmount = mount(
+        container,
+        <Popover
+          defaultOpen
+          trigger="Open"
+          triggerClass="init-trigger"
+          side="bottom"
+          align="start"
+          sideOffset={8}
+          role="menu"
+          contentStyle={() => ({ width: width.get(), zIndex: "350" })}
+        >
+          <div>Body</div>
+        </Popover>,
+      );
+
+      const trigger = container.querySelector<HTMLButtonElement>(".init-trigger")!;
+      expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+
+      const content = document.querySelector<HTMLElement>("[data-popover-content]")!;
+      expect(content).not.toBeNull();
+      expect(content.style.top).toBe("138px");
+      expect(content.style.left).toBe("200px");
+      expect(content.style.width).toBe("220px");
+      expect(content.style.zIndex).toBe("350");
+
+      // Updating reactive contentStyle keeps computed top/left intact
+      width.set("300px");
+      expect(content.style.width).toBe("300px");
+      expect(content.style.top).toBe("138px");
+      expect(content.style.left).toBe("200px");
+
+      unmount();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+      container.remove();
+    }
+  });
+
+  it("handles disabled state without portal leak, deduplicates onOpenChange, and supports pointerdown", () => {
+    const container = document.createElement("div");
+    const outside = document.createElement("div");
+    document.body.appendChild(container);
+    document.body.appendChild(outside);
+
+    const disabled = signal(true);
+    const changes: boolean[] = [];
+
+    const unmount = mount(
+      container,
+      <Popover
+        defaultOpen
+        disabled={disabled}
+        onOpenChange={(v) => changes.push(v)}
+        trigger="Menu"
+        triggerClass="dis-trigger"
+      >
+        {({ close }) => (
+          <button type="button" class="close-btn" onClick={() => { close(); close(); }}>
+            Close
+          </button>
+        )}
+      </Popover>,
+    );
+
+    // Initially disabled + defaultOpen must not mount a leaked portal
+    expect(document.querySelector("[data-popover-content]")).toBeNull();
+    expect(changes).toEqual([]);
+
+    // Enabling allows opening; double close() only fires onOpenChange(false) once
+    disabled.set(false);
+    const trigger = container.querySelector<HTMLButtonElement>(".dis-trigger")!;
+    trigger.click();
+    expect(document.querySelector("[data-popover-content]")).not.toBeNull();
+    expect(changes).toEqual([true]);
+
+    document.querySelector<HTMLButtonElement>(".close-btn")!.click();
+    expect(document.querySelector("[data-popover-content]")).toBeNull();
+    expect(changes).toEqual([true, false]);
+
+    // Reopen, then disable -> closes and does not reopen when re-enabled
+    trigger.click();
+    expect(document.querySelector("[data-popover-content]")).not.toBeNull();
+    disabled.set(true);
+    expect(document.querySelector("[data-popover-content]")).toBeNull();
+    expect(changes).toEqual([true, false, true, false]);
+
+    disabled.set(false);
+    expect(document.querySelector("[data-popover-content]")).toBeNull();
+
+    // Pointerdown outside closes popover (touch/pen support)
+    trigger.click();
+    expect(document.querySelector("[data-popover-content]")).not.toBeNull();
+    outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(document.querySelector("[data-popover-content]")).toBeNull();
+
+    unmount();
+    container.remove();
+    outside.remove();
+  });
+
+  it("handles left/right flip positioning, scroll/resize repositioning, render prop, and string contentStyle", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+
+    let anchorRect: DOMRect = {
+      top: 120,
+      bottom: 150,
+      left: 960,
+      right: 1000,
+      width: 40,
+      height: 30,
+      x: 960,
+      y: 120,
+      toJSON() {},
+    } as DOMRect;
+
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList.contains("side-trigger")) return anchorRect;
+      if (this.hasAttribute("data-popover-content")) {
+        return {
+          top: 0,
+          bottom: 80,
+          left: 0,
+          right: 160,
+          width: 160,
+          height: 80,
+          x: 0,
+          y: 0,
+          toJSON() {},
+        } as DOMRect;
+      }
+      return origRect.call(this);
+    };
+
+    try {
+      // Right side near viewport right edge flips to left; string contentStyle without trailing ';'
+      const unmountRight = mount(
+        container,
+        <Popover
+          defaultOpen
+          trigger="R"
+          triggerClass="side-trigger"
+          side="right"
+          align="end"
+          contentStyle="padding: 4px"
+          render={({ close }) => (
+            <div class="inner-scroll">
+              <button type="button" class="render-close" onClick={close}>
+                Done
+              </button>
+            </div>
+          )}
+        />,
+      );
+
+      const content = document.querySelector<HTMLElement>("[data-popover-content]")!;
+      expect(content.getAttribute("data-side")).toBe("left");
+      expect(content.style.padding).toBe("4px");
+
+      // Scroll inside popover content is ignored
+      const inner = content.querySelector<HTMLElement>(".inner-scroll")!;
+      inner.dispatchEvent(new Event("scroll", { bubbles: true }));
+      expect(content.getAttribute("data-side")).toBe("left");
+
+      // Moving anchor near left edge and resizing repositions to right
+      anchorRect = {
+        ...anchorRect,
+        left: 10,
+        right: 50,
+        x: 10,
+      } as DOMRect;
+      window.dispatchEvent(new Event("resize"));
+      expect(content.getAttribute("data-side")).toBe("right");
+
+      content.querySelector<HTMLButtonElement>(".render-close")!.click();
+      expect(document.querySelector("[data-popover-content]")).toBeNull();
+      unmountRight();
+
+      // Left side near viewport left edge flips to right with align="start" and align="center"
+      const unmountLeft = mount(
+        container,
+        <Popover
+          defaultOpen
+          trigger="L"
+          triggerClass="side-trigger"
+          side="left"
+          align="start"
+          contentStyle="margin: 2px;"
+        >
+          <div>LeftBody</div>
+        </Popover>,
+      );
+      const contentLeft = document.querySelector<HTMLElement>("[data-popover-content]")!;
+      expect(contentLeft.getAttribute("data-side")).toBe("right");
+      expect(contentLeft.style.margin).toBe("2px");
+      unmountLeft();
+
+      const unmountCenter = mount(
+        container,
+        <Popover
+          defaultOpen
+          trigger="C"
+          triggerClass="side-trigger"
+          side="left"
+          align="center"
+        >
+          <div>CenterBody</div>
+        </Popover>,
+      );
+      expect(
+        document.querySelector<HTMLElement>("[data-popover-content]")!.getAttribute("data-side"),
+      ).toBe("right");
+      unmountCenter();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+      container.remove();
+    }
+  });
 });

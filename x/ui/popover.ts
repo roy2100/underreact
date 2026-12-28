@@ -1,4 +1,5 @@
 import {
+  batch,
   computed,
   read,
   signal,
@@ -100,12 +101,16 @@ function computePosition(
   return { top, left, placedSide };
 }
 
+const VALID_HASPOPUP = new Set(["dialog", "menu", "listbox", "tree", "grid"]);
+
 export function Popover(props: PopoverProps, ctx: Context): ChildValue {
   const isControlled = props.open !== undefined;
-  const internalOpen = signal(Boolean(props.defaultOpen));
-  const isOpen = computed(() =>
-    isControlled ? Boolean(read(props.open!)) : internalOpen.get(),
-  );
+  const isDisabled = () =>
+    props.disabled !== undefined && Boolean(read(props.disabled));
+  const internalOpen = signal(Boolean(props.defaultOpen) && !isDisabled());
+  const rawOpen = () =>
+    isControlled ? Boolean(read(props.open!)) : internalOpen.get();
+  const isOpen = computed(() => !isDisabled() && rawOpen());
 
   const side = props.side ?? "bottom";
   const align = props.align ?? "center";
@@ -117,15 +122,27 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
 
   let anchorEl: Element | null = null;
   let contentEl: HTMLDivElement | null = null;
+  const posTop = signal("0px");
+  const posLeft = signal("0px");
 
   const setOpen = (next: boolean) => {
-    if (next && props.disabled && read(props.disabled)) return;
+    if (next && isDisabled()) return;
+    if (next === rawOpen()) return;
     if (!isControlled) internalOpen.set(next);
     props.onOpenChange?.(next);
   };
 
   const close = () => setOpen(false);
   const toggle = () => setOpen(!isOpen.peek());
+
+  if (props.disabled !== undefined) {
+    ctx.watch(isDisabled, (disabled) => {
+      if (disabled && rawOpen()) {
+        if (!isControlled) internalOpen.set(false);
+        props.onOpenChange?.(false);
+      }
+    });
+  }
 
   const positionContent = () => {
     if (!anchorEl || !contentEl || typeof window === "undefined") return;
@@ -139,27 +156,23 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
       sideOffset,
       collisionPadding,
     );
-    contentEl.style.top = `${Math.round(top)}px`;
-    contentEl.style.left = `${Math.round(left)}px`;
+    batch(() => {
+      posTop.set(`${Math.round(top)}px`);
+      posLeft.set(`${Math.round(left)}px`);
+    });
     contentEl.setAttribute("data-side", placedSide);
     contentEl.setAttribute("data-align", align);
   };
+
+  ctx.onMount(() => {
+    if (isOpen.peek()) positionContent();
+  });
 
   bindPortal(
     ctx,
     isOpen,
     (portalCtx) => {
-      if (props.disabled !== undefined) {
-        portalCtx.watch(
-          () => Boolean(read(props.disabled)),
-          (disabled) => {
-            if (disabled) close();
-          },
-          { immediate: true },
-        );
-      }
-
-      const onDocPointerDown = (e: MouseEvent) => {
+      const onDocPointerDown = (e: Event) => {
         if (!closeOnOutsideClick) return;
         const target = e.target as Node | null;
         if (anchorEl?.contains(target) || contentEl?.contains(target)) return;
@@ -173,10 +186,12 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
         positionContent();
       };
 
+      document.addEventListener("pointerdown", onDocPointerDown);
       document.addEventListener("mousedown", onDocPointerDown);
       window.addEventListener("resize", onScrollOrResize);
       window.addEventListener("scroll", onScrollOrResize, true);
       portalCtx.defer(() => {
+        document.removeEventListener("pointerdown", onDocPointerDown);
         document.removeEventListener("mousedown", onDocPointerDown);
         window.removeEventListener("resize", onScrollOrResize);
         window.removeEventListener("scroll", onScrollOrResize, true);
@@ -208,11 +223,31 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
         "data-align": align,
         "data-popover-content": "",
         class: props.contentClass,
-        style: {
-          position: "fixed",
-          top: "0px",
-          left: "0px",
-          zIndex: "200",
+        style: () => {
+          const top = posTop.get();
+          const left = posLeft.get();
+          const extra =
+            props.contentStyle !== undefined ? read(props.contentStyle) : undefined;
+          if (typeof extra === "string") {
+            const trimmed = extra.trim();
+            const sep = trimmed && !trimmed.endsWith(";") ? ";" : "";
+            return `position: fixed; z-index: 200; ${trimmed}${sep} top: ${top}; left: ${left};`;
+          }
+          if (extra && typeof extra === "object") {
+            return {
+              position: "fixed",
+              zIndex: "200",
+              ...extra,
+              top,
+              left,
+            };
+          }
+          return {
+            position: "fixed",
+            top,
+            left,
+            zIndex: "200",
+          };
         },
         children: body,
       });
@@ -231,9 +266,13 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
       setOpen,
       anchorRef: (el) => {
         anchorEl = el;
+        if (el && contentEl) positionContent();
       },
     });
   }
+
+  const hasPopup =
+    props.role && VALID_HASPOPUP.has(props.role) ? props.role : "dialog";
 
   return jsx("button", {
     ref: (el: Element) => {
@@ -242,7 +281,7 @@ export function Popover(props: PopoverProps, ctx: Context): ChildValue {
     type: "button",
     disabled: props.disabled,
     "aria-expanded": isOpen,
-    "aria-haspopup": "dialog",
+    "aria-haspopup": hasPopup,
     "aria-label": props["aria-label"],
     title: props.triggerTitle,
     "data-state": () => (isOpen.get() ? "open" : "closed"),

@@ -56,7 +56,7 @@
 - **NEVER use React hooks or implicit cleanup** (`useState`, `useEffect`, `onCleanup`). Use `signal()` and `ctx.watch()` / `ctx.defer()`.
 - **NEVER forget `ctx.defer`** when attaching `window` / `document` listeners or `setInterval`.
 - **NEVER rely on `Proxy` or mutating objects in place**: always call `sig.set(next)` / `sig.update(...)` with a new reference.
-- **NEVER read an object/array signal directly inside a JSX branch thunk that returns elements** (`{() => { const s = objSig.get(); return <Span>{s.label}</Span>; }}`): every new object reference will tear down and remount the branch (replaying CSS animations and losing local state). Derive primitive `computed()` guards (`string` / `boolean` / `number`) so `Object.is` deduplication keeps the branch mounted.
+- **NEVER read an object/array signal directly inside a JSX branch thunk that returns elements** (`{() => { const s = objSig.get(); return <span>{s.label}</span>; }}`): every new object reference will tear down and remount the branch (replaying CSS animations and losing local state). Derive primitive `computed()` guards (`string` / `boolean` / `number`) so `Object.is` deduplication keeps the branch mounted.
 - **NEVER assume React DOM quirks**:
   - Use `onInput` for text `<input>` / `<textarea>` live updates (`onChange` is for checkboxes / `<select>`).
   - JSX `on*` event names are lowercased (`onClick` -> `click`); for case-sensitive custom events or listener options (`passive`, `capture`), bind via `ref` + `addEventListener` + `ctx.defer`.
