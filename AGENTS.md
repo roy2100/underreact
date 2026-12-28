@@ -14,6 +14,12 @@ The detailed usage guides live directly inside `src/` and `x/` so they travel au
 - `pnpm run verify` — runs `typecheck`, `test`, `check:jsx`, and `test:e2e`.
 - `pnpm run check:jsx` — runs `scripts/check-underreact.ts` across `src`, `x`, `tests`, `examples`, and `site`.
 
+## Core Design Guardrails (Developing `underreact` itself)
+
+- **Guard orthogonality over "helpful" coupling**: If a small feature starts demanding new internal state flags or leaking into unrelated core modules (`dom.ts`, `for.ts`, `error-boundary.ts`) to patch edge combinations, stop patching and reconsider the boundary. Prefer two small orthogonal primitives composed explicitly (e.g. `ctx.onMount` + `ctx.watch(..., { flush: "post" })`) over one coupled state machine.
+- **Treat review churn as a complexity signal**: When human or AI code review repeatedly uncovers new state-interaction bugs in a small change, simplify the design rather than piling on guards. Fix genuine algorithmic or correctness defects (e.g. O(n²) queue scans), and push back on contrived edge cases that bloat core simplicity.
+- **Ground core API additions in real downstream usage**: Before adding a core primitive, check real apps for recurring workarounds (e.g. repeated `queueMicrotask` / `setTimeout` shims) rather than guessing from demos.
+
 ## Vendor Integration (Wails / Tauri / PWAs)
 
 1. **Core**: Copy `underreact/src/` into `src/vendor/underreact/` (includes `AGENTS.md` automatically).
