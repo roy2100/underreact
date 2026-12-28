@@ -8,6 +8,7 @@ export default defineConfig({
       "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "x/ui/dialog.ts"),
       "underreact/x/ui/tabs": path.resolve(import.meta.dirname, "x/ui/tabs.ts"),
       "underreact/x/ui/select": path.resolve(import.meta.dirname, "x/ui/select.ts"),
+      "underreact/x/ui/popover": path.resolve(import.meta.dirname, "x/ui/popover.ts"),
       "underreact/x/icon": path.resolve(import.meta.dirname, "x/icon/lucide.ts"),
       "underreact/x/context": path.resolve(import.meta.dirname, "x/context.ts"),
       "underreact/x/testing": path.resolve(import.meta.dirname, "x/testing.ts"),

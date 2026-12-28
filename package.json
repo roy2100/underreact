@@ -14,7 +14,8 @@
     "./x/ui/portal": "./x/ui/portal.ts",
     "./x/ui/dialog": "./x/ui/dialog.ts",
     "./x/ui/tabs": "./x/ui/tabs.ts",
-    "./x/ui/select": "./x/ui/select.ts"
+    "./x/ui/select": "./x/ui/select.ts",
+    "./x/ui/popover": "./x/ui/popover.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p examples/desktop-demo/tsconfig.json --noEmit && tsc -p examples/bun-minimal/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit",

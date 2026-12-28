@@ -4,6 +4,7 @@ import { lockBodyScroll, Portal } from "underreact/x/ui/portal";
 import { AlertDialog, createConfirm, Dialog } from "underreact/x/ui/dialog";
 import { Tabs } from "underreact/x/ui/tabs";
 import { Select } from "underreact/x/ui/select";
+import { Popover } from "underreact/x/ui/popover";
 
 describe("x/ui/portal", () => {
   it("reference-counts body scroll lock across nested overlays", () => {
@@ -365,5 +366,98 @@ describe("x/ui/select", () => {
     unmount();
     container.remove();
     outside.remove();
+  });
+});
+
+describe("x/ui/popover", () => {
+  it("supports uncontrolled toggle, outside click, and Escape dismissal", () => {
+    const container = document.createElement("div");
+    const outside = document.createElement("div");
+    document.body.appendChild(container);
+    document.body.appendChild(outside);
+
+    const unmount = mount(
+      container,
+      <Popover
+        trigger="Menu"
+        triggerClass="pop-trigger"
+        contentClass="pop-content"
+        side="bottom"
+        align="end"
+      >
+        {({ close }) => (
+          <button type="button" class="pop-item" onClick={close}>
+            Action
+          </button>
+        )}
+      </Popover>,
+    );
+
+    const trigger = container.querySelector<HTMLButtonElement>(".pop-trigger")!;
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+    expect(document.querySelector(".pop-content")).toBeNull();
+
+    trigger.click();
+    expect(trigger.getAttribute("data-state")).toBe("open");
+    const content = document.querySelector<HTMLElement>(".pop-content")!;
+    expect(content).not.toBeNull();
+    expect(content.getAttribute("data-state")).toBe("open");
+
+    // Outside click closes popover
+    outside.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(document.querySelector(".pop-content")).toBeNull();
+    expect(trigger.getAttribute("data-state")).toBe("closed");
+
+    // Reopen and close via Escape
+    trigger.click();
+    expect(document.querySelector(".pop-content")).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.querySelector(".pop-content")).toBeNull();
+
+    // Reopen and close via render api.close()
+    trigger.click();
+    document.querySelector<HTMLButtonElement>(".pop-item")!.click();
+    expect(document.querySelector(".pop-content")).toBeNull();
+
+    unmount();
+    container.remove();
+    outside.remove();
+  });
+
+  it("supports controlled mode with custom renderTrigger and restoreFocus=false", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const open = signal(false);
+
+    const unmount = mount(
+      container,
+      <Popover
+        open={open}
+        onOpenChange={(v) => open.set(v)}
+        restoreFocus={false}
+        side="top"
+        align="start"
+        renderTrigger={({ anchorRef, toggle }) => (
+          <div ref={anchorRef} class="custom-anchor">
+            <button type="button" class="custom-btn" onClick={toggle}>
+              Toggle
+            </button>
+          </div>
+        )}
+      >
+        <div class="controlled-body">Items</div>
+      </Popover>,
+    );
+
+    expect(document.querySelector(".controlled-body")).toBeNull();
+    container.querySelector<HTMLButtonElement>(".custom-btn")!.click();
+    expect(open.get()).toBe(true);
+    expect(document.querySelector(".controlled-body")?.textContent).toBe("Items");
+
+    open.set(false);
+    expect(document.querySelector(".controlled-body")).toBeNull();
+
+    unmount();
+    container.remove();
   });
 });

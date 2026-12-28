@@ -38,6 +38,7 @@
   - `underreact/x/ui/dialog`: `Dialog`, `AlertDialog`, and promise-based `createConfirm<T>()` (auto-settles superseded prompts with `false`). Supports reactive zero-arg thunk `children` or explicit `render={({ close }, ctx) => ...}`.
   - `underreact/x/ui/tabs`: `Tabs` with horizontal/vertical arrow keys, `Home`/`End`, disabled skipping, and roving DOM focus.
   - `underreact/x/ui/select`: `Select` with viewport-aware flip positioning, keyboard navigation, LIFO Escape, and `renderIcon`/`renderIndicator` slots.
+  - `underreact/x/ui/popover`: `Popover` with controlled/uncontrolled state, viewport-aware flip & align positioning, custom `renderTrigger` or built-in button trigger, outside-click dismissal, and LIFO Escape.
 
 ## Reactive Binding Rules (CRITICAL)
 
@@ -79,6 +80,7 @@ Copy `underreact/src/` into `src/vendor/underreact/` (and optionally `underreact
       "underreact/x/ui/dialog": ["./src/vendor/underreact/x/ui/dialog.ts"],
       "underreact/x/ui/tabs": ["./src/vendor/underreact/x/ui/tabs.ts"],
       "underreact/x/ui/select": ["./src/vendor/underreact/x/ui/select.ts"],
+      "underreact/x/ui/popover": ["./src/vendor/underreact/x/ui/popover.ts"],
       "underreact/jsx-runtime": ["./src/vendor/underreact/jsx-runtime.ts"],
       "underreact/jsx-dev-runtime": ["./src/vendor/underreact/jsx-dev-runtime.ts"],
       "underreact": ["./src/vendor/underreact/index.ts"]
@@ -98,6 +100,7 @@ resolve: {
     "underreact/x/ui/dialog": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/dialog.ts"),
     "underreact/x/ui/tabs": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/tabs.ts"),
     "underreact/x/ui/select": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/select.ts"),
+    "underreact/x/ui/popover": path.resolve(import.meta.dirname, "src/vendor/underreact/x/ui/popover.ts"),
     "underreact/jsx-dev-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-dev-runtime.ts"),
     "underreact/jsx-runtime": path.resolve(import.meta.dirname, "src/vendor/underreact/jsx-runtime.ts"),
     "underreact": path.resolve(import.meta.dirname, "src/vendor/underreact/index.ts"),
