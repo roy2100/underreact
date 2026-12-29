@@ -30,6 +30,25 @@
 2. **Thunk**: `<div>{() => count.get() * 2}</div>`, `{() => show.get() ? <A /> : <B />}` -> reactive; switching branches disposes old `ctx` before mounting new branch.
 3. **Plain value**: `<div>{label}</div>` -> static, written once.
 
+## Lazy-Loading Heavy Modules
+
+`underreact` intentionally has no `lazy()` or `<Suspense>` API. For heavy optional dependencies (Three.js, Monaco, PDF viewers), compose dynamic `import()` with `ctx.resource()` so loading and error states stay explicit:
+
+```tsx
+function HeavyPanel(props: { id: string }, ctx: Context) {
+  const mod = ctx.resource(null, () => import("./HeavyView"));
+  return (
+    <div>
+      {() => {
+        if (mod.err.get()) return <button onClick={mod.reload}>Failed to load — Retry</button>;
+        const View = mod.data.get()?.default;
+        return View ? <View id={props.id} /> : <span>Loading…</span>;
+      }}
+    </div>
+  );
+}
+```
+
 ## Anti-Patterns (DO NOT DO)
 
 - **NEVER call `.get()` or `read()` directly at top level of JSX**:
@@ -40,6 +59,7 @@
 - **NEVER forget `ctx.defer`** when attaching `window` / `document` listeners or `setInterval`.
 - **NEVER rely on `Proxy` or mutating objects in place**: always call `sig.set(next)` / `sig.update(...)` with a new reference.
 - **NEVER read an object/array signal directly inside a JSX branch thunk that returns elements** (`{() => { const s = objSig.get(); return <span>{s.label}</span>; }}`): every new object reference will tear down and remount the branch (replaying CSS animations and losing local state). Derive primitive `computed()` guards (`string` / `boolean` / `number`) so `Object.is` deduplication keeps the branch mounted.
+- **NEVER lazy-load every route by default**: `underreact` apps are small enough (~100–200 KB gzip) that per-route splitting mostly creates tiny shared-icon chunks and route-switch loading flashes (and yields zero bandwidth savings in desktop WebViews or SW-precached PWAs). Reserve dynamic `import()` for genuinely heavy optional dependencies (e.g. `three`, `monaco-editor`, PDF/Shiki).
 - **NEVER assume React DOM quirks**:
   - Use `onInput` for text `<input>` / `<textarea>` live updates (`onChange` is for checkboxes / `<select>`).
   - JSX `on*` event names are lowercased (`onClick` -> `click`); for case-sensitive custom events or listener options (`passive`, `capture`), bind via `ref` + `addEventListener` + `ctx.defer`.
