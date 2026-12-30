@@ -40,3 +40,6 @@ jobs:
 
       - name: Run Playwright E2E
         run: pnpm run test:e2e
+
+      - name: Run Mini Airtable perf guard (deterministic)
+        run: pnpm run bench:guard

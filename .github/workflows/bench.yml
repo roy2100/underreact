@@ -1,0 +1,63 @@
+name: Benchmark
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "examples/mini-airtable/**"
+      - "scripts/bench-ci.mjs"
+      - ".github/workflows/bench.yml"
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: "Base git ref to compare against (default: main)"
+        required: false
+        default: "main"
+      sizes:
+        description: "Space-separated row counts"
+        required: false
+        default: "1000 5000"
+      runs:
+        description: "Samples per pass (2 passes per revision)"
+        required: false
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  abba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run A/B/B/A benchmark comparison
+        # Advisory by default on shared runners; remove continue-on-error once
+        # threshold stability is confirmed on your repo.
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || inputs.base_ref || 'main' }}
+          SIZES: ${{ inputs.sizes || '1000 5000' }}
+          RUNS: ${{ inputs.runs || '3' }}
+        run: pnpm run bench:compare -- "$BASE_REF" --fail-on-regression
