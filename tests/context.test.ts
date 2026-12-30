@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createRootContext, flushContextMounts } from "../src/context";
+import {
+  createRootContext,
+  flushContextMounts,
+  setContextErrorHandler,
+  shallowEqual,
+} from "../src/context";
 import { batch, signal } from "../src/signal";
 
 describe("context", () => {
@@ -358,5 +363,165 @@ describe("context", () => {
 
     expect(() => count.set(1)).toThrow(/infinite reactive update cycle/);
     ctx.dispose();
+  });
+
+  it("watch with custom equals deduplicates tuple/object snapshots and skips equals on immediate run", () => {
+    const ctx = createRootContext();
+    const item = signal({ id: 1, title: "A", meta: 0 });
+    const equalsCalls: Array<[readonly [number, string], readonly [number, string]]> = [];
+    const seen: Array<readonly [number, string]> = [];
+    const cleanups: string[] = [];
+
+    ctx.watch(
+      () => [item.get().id, item.get().title] as const,
+      (val, onCleanup) => {
+        seen.push(val);
+        onCleanup(() => cleanups.push(`${val[0]}:${val[1]}`));
+      },
+      {
+        immediate: true,
+        equals: (prev, next) => {
+          equalsCalls.push([prev, next]);
+          return shallowEqual(prev, next);
+        },
+      },
+    );
+
+    // immediate: true must NOT call equals on initial run
+    expect(equalsCalls).toHaveLength(0);
+    expect(seen).toEqual([[1, "A"]]);
+    expect(cleanups).toEqual([]);
+
+    // Changing only `meta` allocates a new tuple with identical elements -> deduplicated
+    item.set({ id: 1, title: "A", meta: 1 });
+    expect(equalsCalls).toHaveLength(1);
+    expect(seen).toEqual([[1, "A"]]);
+    expect(cleanups).toEqual([]);
+
+    // Changing `title` triggers cleanup and callback
+    item.set({ id: 1, title: "B", meta: 1 });
+    expect(equalsCalls).toHaveLength(2);
+    expect(seen).toEqual([[1, "A"], [1, "B"]]);
+    expect(cleanups).toEqual(["1:A"]);
+
+    ctx.dispose();
+    expect(cleanups).toEqual(["1:A", "1:B"]);
+  });
+
+  it("watch runs custom equals inside untrack() so comparator cannot subscribe to extra signals", () => {
+    const ctx = createRootContext();
+    const source = signal({ a: 1, b: 0 });
+    const extra = signal(0);
+    let equalsRuns = 0;
+    let cbRuns = 0;
+
+    ctx.watch(
+      () => ({ a: source.get().a }),
+      () => {
+        cbRuns += 1;
+      },
+      {
+        equals: (prev, next) => {
+          equalsRuns += 1;
+          void extra.get(); // must NOT subscribe
+          return prev.a === next.a;
+        },
+      },
+    );
+
+    source.set({ a: 1, b: 1 });
+    expect(equalsRuns).toBe(1);
+    expect(cbRuns).toBe(0);
+
+    // Updating `extra` must not re-run the watcher or equals
+    extra.set(1);
+    extra.set(2);
+    expect(equalsRuns).toBe(1);
+    expect(cbRuns).toBe(0);
+
+    source.set({ a: 2, b: 1 });
+    expect(equalsRuns).toBe(2);
+    expect(cbRuns).toBe(1);
+
+    ctx.dispose();
+  });
+
+  it("routes errors thrown in watch equals to ErrorBoundary without prematurely running onCleanup", () => {
+    const ctx = createRootContext();
+    const caught: unknown[] = [];
+    setContextErrorHandler(ctx, (err) => {
+      caught.push(err);
+      return true;
+    });
+
+    const val = signal(1);
+    const events: string[] = [];
+    let shouldThrow = false;
+
+    ctx.watch(
+      val,
+      (v, onCleanup) => {
+        events.push(`run:${v}`);
+        onCleanup(() => events.push(`cleanup:${v}`));
+      },
+      {
+        immediate: true,
+        equals: (prev, next) => {
+          if (shouldThrow) throw new Error("equals-boom");
+          return Object.is(prev, next);
+        },
+      },
+    );
+
+    expect(events).toEqual(["run:1"]);
+
+    // When equals throws, error is routed to handler, prevValue stays 1, and cleanup:1 has NOT run
+    shouldThrow = true;
+    val.set(2);
+    expect(caught).toHaveLength(1);
+    expect((caught[0] as Error).message).toBe("equals-boom");
+    expect(events).toEqual(["run:1"]);
+
+    // Recovering: setting back to 1 matches preserved prevValue (1), so still no rerun
+    shouldThrow = false;
+    val.set(1);
+    expect(events).toEqual(["run:1"]);
+
+    // Setting to 3 runs cleanup:1 and run:3
+    val.set(3);
+    expect(events).toEqual(["run:1", "cleanup:1", "run:3"]);
+
+    ctx.dispose();
+    expect(events).toEqual(["run:1", "cleanup:1", "run:3", "cleanup:3"]);
+  });
+
+  it("shallowEqual handles Object.is, arrays, plain objects, null-proto objects, and non-plain objects", () => {
+    expect(shallowEqual(1, 1)).toBe(true);
+    expect(shallowEqual(NaN, NaN)).toBe(true);
+    expect(shallowEqual(+0, -0)).toBe(false);
+    expect(shallowEqual(null, {})).toBe(false);
+    expect(shallowEqual(null, null)).toBe(true);
+
+    // Arrays
+    expect(shallowEqual([1, "a", NaN], [1, "a", NaN])).toBe(true);
+    expect(shallowEqual([1, 2], [1, 2, 3])).toBe(false);
+    expect(shallowEqual([1, { a: 1 }], [1, { a: 1 }])).toBe(false); // shallow only
+    expect(shallowEqual([1], { 0: 1 })).toBe(false);
+
+    // Plain objects
+    expect(shallowEqual({ a: 1, b: "x" }, { b: "x", a: 1 })).toBe(true);
+    expect(shallowEqual({ a: undefined }, { b: undefined })).toBe(false);
+    expect(shallowEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    const nullProtoA = Object.assign(Object.create(null), { k: 1 });
+    const nullProtoB = Object.assign(Object.create(null), { k: 1 });
+    expect(shallowEqual(nullProtoA, nullProtoB)).toBe(true);
+
+    // Non-plain objects must not be treated as empty plain objects
+    const d1 = new Date(1000);
+    const d2 = new Date(2000);
+    expect(shallowEqual(d1, d1)).toBe(true);
+    expect(shallowEqual(d1, d2)).toBe(false);
+    expect(shallowEqual(new Map([["a", 1]]), new Map([["b", 2]]))).toBe(false);
+    expect(shallowEqual(new Set([1]), new Set([2]))).toBe(false);
   });
 });

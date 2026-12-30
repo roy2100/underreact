@@ -12,6 +12,7 @@ export {
 
 export {
   createRootContext,
+  shallowEqual,
   type Context,
   type Resource,
   type WatchOptions,

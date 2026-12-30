@@ -456,4 +456,167 @@ describe("check-underreact static JSX guardrail", () => {
     expect(diagnostics).toHaveLength(3);
     expect(diagnostics.every((d) => d.rule === "for-in-signal-thunk")).toBe(true);
   });
+
+  it("for-in-signal-thunk catches read(sig), nested zero-arg JSX child thunks, and respects shadowing", () => {
+    const sample = `
+      function Bad({ collections, archivedFeeds, archivedOpen }: any) {
+        const renderHelper = () => {
+          if (collections.get().length === 0) return null;
+          return <For each={collections} key={(x: any) => x.id}>{(it: any) => <span>{it}</span>}</For>;
+        };
+        return (
+          <div>
+            {() => {
+              const list = read(collections);
+              if (list.length === 0) return <Empty />;
+              return <For each={() => read(collections)} key={(x: any) => x.id}>{(it: any) => <span>{it}</span>}</For>;
+            }}
+            {() =>
+              archivedFeeds.get().length > 0 ? (
+                <section>
+                  {() =>
+                    archivedOpen.get() ? (
+                      <For each={archivedFeeds} key={(x: any) => x.id}>{(it: any) => <span>{it}</span>}</For>
+                    ) : null
+                  }
+                </section>
+              ) : null
+            }
+            {renderHelper}
+          </div>
+        );
+      }
+      function Good({ collections, other }: any) {
+        const read = (x: any) => x;
+        return (
+          <div>
+            {() => {
+              const list = read(collections);
+              return <For each={() => read(collections)} key={(x: any) => x.id}>{(it: any) => <span>{it}</span>}</For>;
+            }}
+            {() => {
+              const count = collections.get().length;
+              return (
+                <div>
+                  {() => {
+                    const collections = other;
+                    return <For each={collections} key={(x: any) => x.id}>{(it: any) => <span>{it}</span>}</For>;
+                  }}
+                </div>
+              );
+            }}
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "ForNestedAndRead.tsx");
+    expect(diagnostics.filter((d) => d.rule === "for-in-signal-thunk")).toHaveLength(3);
+    // Ensure <For each={() => read(collections)}> is not double-reported as redundant-branch-signal-read
+    expect(diagnostics.filter((d) => d.rule === "redundant-branch-signal-read")).toHaveLength(0);
+  });
+
+  it("redundant-branch-signal-read flags inline, helper, and nested thunks without false positives", () => {
+    const sample = `
+      function Bad({ currentEpisode, searchTab, status }: any) {
+        const renderPlayer = () => {
+          const ep = currentEpisode.get();
+          if (!ep) return null;
+          return (
+            <PodcastPlayer
+              episode={() => currentEpisode.get() ?? ep}
+              onRetry={() => retry(currentEpisode.get())}
+              ref={(el: any) => { void currentEpisode.get(); }}
+              render={(x: any) => currentEpisode.get()?.title ?? x}
+            />
+          );
+        };
+        function renderTab() {
+          const tab = read(searchTab);
+          if (!tab) return null;
+          return <SearchTab tab={() => read(searchTab) ?? tab} />;
+        }
+        return (
+          <div>
+            {renderPlayer}
+            {renderPlayer}
+            {renderTab}
+            {() =>
+              status.get().enabled ? (
+                <div>
+                  {() => (status.get().ready ? <span>{() => status.get().label}</span> : null)}
+                </div>
+              ) : null
+            }
+            {() => {
+              const ep = currentEpisode.get();
+              if (!ep) return null;
+              return (
+                // underreact-ignore redundant-branch-signal-read
+                <span title={() => currentEpisode.get()?.title} />
+              );
+            }}
+          </div>
+        );
+      }
+      function Good({ currentEpisode, other }: any) {
+        const hasEpisode = computed(() => Boolean(currentEpisode.get()));
+        return (
+          <div>
+            {() => (hasEpisode.get() ? <PodcastPlayer episode={() => currentEpisode.get()} /> : null)}
+            {() => {
+              const ep = currentEpisode.get();
+              if (!ep) return null;
+              return (
+                <div>
+                  <span title={() => other.get()} />
+                  <span title={() => currentEpisode.peek()?.title} />
+                  {() => {
+                    const currentEpisode = other;
+                    return <span>{currentEpisode.get()}</span>;
+                  }}
+                </div>
+              );
+            }}
+          </div>
+        );
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "RedundantBranch.tsx");
+    const redundant = diagnostics.filter((d) => d.rule === "redundant-branch-signal-read");
+    // 1 (renderPlayer, deduped across 2 uses) + 1 (renderTab) + 2 (status.ready + status.label, deduped) = 4
+    expect(redundant).toHaveLength(4);
+  });
+
+  it("watch-new-container flags derived container watchers without equals and allows bare/equals/opaque opts", () => {
+    const sample = `
+      function Test(ctx: Context, panelCtx: Context, opts: any) {
+        // Flagged: derived elements without equals
+        ctx.watch(() => [getMs(), read(title)] as const, () => {});
+        panelCtx.watch(() => ({ id: item.get().id, open: flag.get() }), () => {}, { immediate: true });
+        ctx.watch(() => [cond.get() ? 1 : 0, a.get()], () => {});
+
+        // Suppressed
+        // underreact-ignore watch-new-container
+        ctx.watch(() => [getMs(), read(title)] as const, () => {});
+
+        // Allowed: bare primitive signal reads only
+        ctx.watch(() => [a.get(), b.get()] as const, () => {});
+        ctx.watch(() => ({ a: a.get(), b: props.b.get(), c: 1 }), () => {});
+
+        // Allowed: explicit equals or opaque/spread options
+        ctx.watch(() => [getMs(), read(title)] as const, () => {}, { equals: shallowEqual });
+        ctx.watch(() => [getMs(), read(title)] as const, () => {}, opts);
+        ctx.watch(() => [getMs(), read(title)] as const, () => {}, { ...opts });
+
+        // Allowed: non-ctx receiver
+        store.watch(() => [getMs(), read(title)] as const, () => {});
+      }
+    `;
+
+    const diagnostics = checkSource(sample, "WatchContainer.ts");
+    const hits = diagnostics.filter((d) => d.rule === "watch-new-container");
+    expect(hits).toHaveLength(3);
+  });
 });

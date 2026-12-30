@@ -130,6 +130,107 @@ describe("x/ui/dialog", () => {
     container.remove();
   });
 
+  it("supports onEscape override separately from backdrop onClose, and respects closeOnEscape=false", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const outerOpen = signal(true);
+    const innerOpen = signal(true);
+    const subStep = signal(1);
+    const events: string[] = [];
+
+    const unmount = mount(
+      container,
+      <div>
+        <Dialog
+          open={outerOpen}
+          onClose={() => {
+            events.push("outer-close");
+            outerOpen.set(false);
+          }}
+          contentClass="outer-dlg"
+        >
+          <div>Outer</div>
+        </Dialog>
+        <Dialog
+          open={innerOpen}
+          onClose={() => {
+            events.push("inner-close");
+            innerOpen.set(false);
+          }}
+          onEscape={() => {
+            if (subStep.get() > 0) {
+              events.push("inner-unwind");
+              subStep.set(0);
+            } else {
+              events.push("inner-escape-close");
+              innerOpen.set(false);
+            }
+          }}
+          contentClass="inner-dlg"
+        >
+          <div>Inner</div>
+        </Dialog>
+      </div>,
+    );
+
+    // First Escape unwinds sub-view via onEscape instead of closing
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(events).toEqual(["inner-unwind"]);
+    expect(subStep.get()).toBe(0);
+    expect(innerOpen.get()).toBe(true);
+    expect(outerOpen.get()).toBe(true);
+
+    // Backdrop click still calls onClose directly
+    const overlays = document.querySelectorAll<HTMLElement>("[data-dialog-overlay]");
+    overlays[overlays.length - 1].click();
+    expect(events).toEqual(["inner-unwind", "inner-close"]);
+    expect(innerOpen.get()).toBe(false);
+    expect(outerOpen.get()).toBe(true);
+
+    unmount();
+
+    // closeOnEscape=false ignores onEscape AND still shields lower dialog from Escape
+    const outerOpen2 = signal(true);
+    const lockedOpen = signal(true);
+    const events2: string[] = [];
+
+    const unmount2 = mount(
+      container,
+      <div>
+        <Dialog
+          open={outerOpen2}
+          onClose={() => {
+            events2.push("outer2-close");
+            outerOpen2.set(false);
+          }}
+        >
+          <div>Outer2</div>
+        </Dialog>
+        <Dialog
+          open={lockedOpen}
+          closeOnEscape={false}
+          onClose={() => {
+            events2.push("locked-close");
+            lockedOpen.set(false);
+          }}
+          onEscape={() => {
+            events2.push("locked-escape");
+          }}
+        >
+          <div>Locked</div>
+        </Dialog>
+      </div>,
+    );
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(events2).toEqual([]);
+    expect(lockedOpen.get()).toBe(true);
+    expect(outerOpen2.get()).toBe(true);
+
+    unmount2();
+    container.remove();
+  });
+
   it("createConfirm settles previous pending prompt with false if superseded", async () => {
     const ctrl = createConfirm<{ title: string }>();
 
