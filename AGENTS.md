@@ -22,7 +22,7 @@ The detailed usage guides live directly inside `src/` and `x/` so they travel au
 
 ## Vendor Integration (Wails / Tauri / PWAs)
 
-1. **Core**: Copy `underreact/src/` into `src/vendor/underreact/` (includes `AGENTS.md` automatically).
+1. **Core**: Copy `underreact/src/` into `src/vendor/underreact/` (includes `AGENTS.md` automatically; `src/index.ts` carries a `// underreact vX.Y.Z` version header). To sync updates into existing vendored apps in one command, run `./scripts/sync-vendor.sh <app-dir> [...]` from this repo.
 2. **Extensions (optional)**: Copy `underreact/x/` into `src/vendor/underreact/x/` (includes `x/AGENTS.md` automatically; you can omit `*.test.tsx`).
 3. **Static Checker (optional, recommended)**: Copy `scripts/check-underreact.ts` into your project's `scripts/check-underreact.ts` — keep it outside browser `src/` so browser-only `tsconfig.json` does not complain about `@types/node`. Requires Node 22.6+ (or Bun) and `oxc-parser` (`pnpm add -D oxc-parser`, completely decoupled from your TypeScript version, including TS 6 / TS 7 `tsgo`). Add to `package.json`:
    ```json
@@ -32,6 +32,7 @@ The detailed usage guides live directly inside `src/` and `x/` so they travel au
      }
    }
    ```
+   *(If your host repo runs a formatter like `oxfmt` or `prettier`, add `"**/vendor/**"` and `"**/scripts/check-underreact.ts"` to `ignorePatterns` / `.prettierignore` so vendored files stay byte-identical to upstream.)*
 4. **Host Project `AGENTS.md` / `CLAUDE.md`**: Most coding agents only auto-load nested `AGENTS.md` files when editing files inside that folder. Add these lines to your project's root `AGENTS.md` (or `CLAUDE.md`) so your agent reads the vendored guides when writing app code:
    ```markdown
    ## UI Framework (`underreact`)
